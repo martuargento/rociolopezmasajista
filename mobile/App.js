@@ -39,10 +39,29 @@ const categoryLabels = {
 }
 
 function getAuthDisplayName(user) {
+  const provider = user.app_metadata?.provider || user.identities?.[0]?.provider
   return user.user_metadata?.full_name
     || user.user_metadata?.name
-    || user.email
-    || 'Usuario'
+    || user.user_metadata?.preferred_username
+    || user.user_metadata?.user_name
+    || `Cuenta ${provider === 'google' ? 'Google' : 'Facebook'}`
+}
+
+function getAuthProvider(user) {
+  const provider = user?.app_metadata?.provider || user?.identities?.[0]?.provider
+  return provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'verificada'
+}
+
+function ReviewAvatar({ displayName, avatarUrl }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  if (avatarUrl && !imageFailed) {
+    return <Image onError={() => setImageFailed(true)} source={{ uri: avatarUrl }} style={styles.reviewAvatar} />
+  }
+  return (
+    <View style={[styles.reviewAvatar, styles.reviewAvatarFallback]}>
+      <Text style={styles.reviewAvatarInitial}>{displayName.trim().charAt(0).toUpperCase() || 'A'}</Text>
+    </View>
+  )
 }
 
 export default function App() {
@@ -319,10 +338,18 @@ export default function App() {
     setReviewMessage('')
     setReviewSending(true)
     try {
+      let accessToken
+      if (authUser) {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        accessToken = data.session?.access_token
+        if (!accessToken) throw new Error('Tu sesión venció. Volvé a iniciar sesión para publicar con tu perfil.')
+      }
       const review = await apiRequest('/api/reviews', {
         method: 'POST',
+        token: accessToken,
         body: {
-          displayName: authUser ? getAuthDisplayName(authUser) : reviewName,
+          displayName: authUser ? undefined : reviewName,
           comment: cleanComment,
           rating: reviewRating,
         },
@@ -342,6 +369,7 @@ export default function App() {
 
   const activeImage = imageViewer?.items[imageViewer.index] || null
   const authDisplayName = authUser ? getAuthDisplayName(authUser) : ''
+  const authAvatarUrl = authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture || ''
   const showAuthGate = !authUser && !guestAccess
   const selectedTimeLabel = time
     ? `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`
@@ -601,29 +629,66 @@ export default function App() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.fieldLabel}>{authUser ? 'Tu cuenta' : 'Tu nombre (opcional)'}</Text>
-          <TextInput
-            autoComplete="name"
-            editable={!authUser}
-            onChangeText={setReviewName}
-            placeholder="Podés dejarlo en blanco"
-            placeholderTextColor="#8a8e84"
-            style={styles.input}
-            value={authUser ? authDisplayName : reviewName}
-          />
+          {authUser ? (
+            <View style={styles.reviewSignedIn}>
+              <ReviewAvatar avatarUrl={authAvatarUrl} displayName={authDisplayName} />
+              <View style={styles.reviewAccountText}>
+                <Text style={styles.reviewAccountName}>{authDisplayName}</Text>
+                <Text style={styles.reviewAccountProvider}>Se publicará con tu cuenta de {getAuthProvider(authUser)}.</Text>
+              </View>
+              <Pressable accessibilityRole="button" onPress={signOut} style={styles.reviewSignOut}>
+                <Text style={styles.reviewSignOutText}>Salir</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <View style={styles.reviewLogin}>
+                <Text style={styles.reviewLoginText}>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</Text>
+                {supabase ? (
+                  <View style={styles.reviewLoginButtons}>
+                    <Pressable accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('google')} style={styles.authButton}>
+                      <Text style={styles.googleMark}>G</Text>
+                      <Text style={styles.authButtonText}>Google</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('facebook')} style={styles.authButton}>
+                      <Text style={styles.facebookMark}>f</Text>
+                      <Text style={styles.authButtonText}>Facebook</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Text style={styles.reviewLoginUnavailable}>El inicio social no está configurado; podés publicar como invitado.</Text>
+                )}
+              </View>
+              <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
+              <TextInput
+                autoComplete="name"
+                onChangeText={setReviewName}
+                placeholder="Podés dejarlo en blanco"
+                placeholderTextColor="#8a8e84"
+                style={styles.input}
+                value={reviewName}
+              />
+            </>
+          )}
           <Text style={styles.fieldLabel}>Tu comentario</Text>
           <TextInput maxLength={1200} multiline onChangeText={setReviewComment} placeholder="Contanos tu experiencia" placeholderTextColor="#8a8e84" style={[styles.input, styles.reviewInput]} value={reviewComment} />
           {!!reviewMessage && <Text accessibilityRole="alert" style={styles.error}>{reviewMessage}</Text>}
           <Pressable accessibilityRole="button" disabled={reviewSending} onPress={submitReview} style={[styles.button, reviewSending && styles.buttonDisabled]}>
             <Text style={styles.buttonText}>{reviewSending ? 'Enviando…' : 'Publicar opinión'}</Text>
           </Pressable>
-          <Text style={styles.note}>La opinión se publica al enviarla. El nombre es opcional y el comentario será público.</Text>
+          <Text style={styles.note}>Tu comentario será público. Si iniciás sesión, también se mostrarán tu nombre y foto; tu correo no se publica.</Text>
           <View style={styles.reviewList}>
             {reviews.map((review) => (
               <View key={review.id} style={styles.reviewCard}>
                 <Text style={styles.reviewStars}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
                 <Text style={styles.reviewText}>{review.comment}</Text>
-                <Text style={styles.reviewName}>{review.displayName || 'Anónimo'}</Text>
+                <View style={styles.reviewAuthor}>
+                  <ReviewAvatar avatarUrl={review.avatarUrl} displayName={review.displayName || 'Anónimo'} />
+                  <View style={styles.reviewAccountText}>
+                    <Text style={styles.reviewName}>{review.displayName || 'Anónimo'}</Text>
+                    {review.authenticatedAccount && <Text style={styles.reviewAccountProvider}>Cuenta de {review.authProvider === 'google' ? 'Google' : review.authProvider === 'facebook' ? 'Facebook' : 'usuario verificado'}</Text>}
+                  </View>
+                </View>
               </View>
             ))}
             {reviews.length === 0 && !contentError && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
@@ -880,11 +945,25 @@ const styles = StyleSheet.create({
   ratingStar: { color: '#d0cec3', fontSize: 29 },
   ratingStarSelected: { color: '#ba8056' },
   reviewInput: { minHeight: 92, textAlignVertical: 'top', paddingTop: 11 },
+  reviewSignedIn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: '#fffdf8' },
+  reviewAvatar: { width: 36, height: 36, borderRadius: 18 },
+  reviewAvatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#e9e9dd' },
+  reviewAvatarInitial: { color: '#496552', fontSize: 15, fontWeight: '600' },
+  reviewAccountText: { flex: 1, gap: 3 },
+  reviewAccountName: { color: '#506052', fontSize: 11, fontWeight: '600' },
+  reviewAccountProvider: { color: '#83897e', fontSize: 9, lineHeight: 14 },
+  reviewSignOut: { padding: 6 },
+  reviewSignOutText: { color: '#6d786e', fontSize: 9, textDecorationLine: 'underline' },
+  reviewLogin: { gap: 8, padding: 10, backgroundColor: '#fffdf8' },
+  reviewLoginText: { color: '#657166', fontSize: 10, lineHeight: 15 },
+  reviewLoginButtons: { flexDirection: 'row', gap: 8 },
+  reviewLoginUnavailable: { color: '#83897e', fontSize: 9, lineHeight: 14 },
   reviewList: { gap: 10, marginTop: 17 },
   reviewCard: { padding: 14, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e5e3d8' },
   reviewStars: { color: '#ba8056', fontSize: 12, letterSpacing: 2 },
   reviewText: { color: '#4c594f', fontSize: 12, lineHeight: 18, marginTop: 8 },
-  reviewName: { color: '#83897e', fontSize: 9, marginTop: 8 },
+  reviewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
+  reviewName: { color: '#506052', fontSize: 10 },
   address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: '#e9e9dd' },
   addressText: { color: '#68736a', fontSize: 12, lineHeight: 20, marginTop: 8 },
   adminPanel: { flex: 1, backgroundColor: '#f6f3eb' },

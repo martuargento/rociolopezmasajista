@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest, trackEvent } from '../api'
+import { supabase } from '../auth'
 
 function StarRating({ rating, label }) {
   return (
@@ -9,14 +10,56 @@ function StarRating({ rating, label }) {
   )
 }
 
+function getProfile(user) {
+  const metadata = user?.user_metadata || {}
+  const provider = user?.app_metadata?.provider
+    || user?.identities?.find((identity) => identity.provider)?.provider
+    || ''
+  const displayName = metadata.full_name
+    || metadata.name
+    || metadata.preferred_username
+    || metadata.user_name
+    || `Cuenta ${provider === 'google' ? 'Google' : 'Facebook'}`
+  return {
+    displayName,
+    avatarUrl: metadata.avatar_url || metadata.picture || '',
+    provider,
+  }
+}
+
+function ReviewAvatar({ displayName, avatarUrl }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  if (avatarUrl && !imageFailed) {
+    return (
+      <img
+        alt=""
+        aria-hidden="true"
+        className="review-avatar"
+        onError={() => setImageFailed(true)}
+        src={avatarUrl}
+      />
+    )
+  }
+  return <span aria-hidden="true" className="review-avatar review-avatar-fallback">{displayName.trim().charAt(0).toUpperCase() || 'A'}</span>
+}
+
+function providerLabel(provider) {
+  if (provider === 'google') return 'Google'
+  if (provider === 'facebook') return 'Facebook'
+  return 'cuenta verificada'
+}
+
 export default function Reviews() {
   const [reviews, setReviews] = useState([])
+  const [session, setSession] = useState(null)
   const [displayName, setDisplayName] = useState('')
   const [comment, setComment] = useState('')
   const [rating, setRating] = useState(5)
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [authPending, setAuthPending] = useState(false)
   const [error, setError] = useState('')
+  const [authError, setAuthError] = useState('')
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -26,6 +69,56 @@ export default function Reviews() {
       .finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let active = true
+    supabase.auth.getSession()
+      .then(({ data, error: sessionError }) => {
+        if (!active) return
+        if (sessionError) setAuthError(sessionError.message)
+        setSession(data.session)
+      })
+      .catch((sessionError) => {
+        if (active) setAuthError(sessionError.message)
+      })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession)
+      setAuthError('')
+    })
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
+
+  async function signIn(provider) {
+    if (!supabase) {
+      setAuthError('El inicio social no está configurado todavía; podés continuar como invitado.')
+      return
+    }
+    setAuthError('')
+    setAuthPending(true)
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}#opiniones`
+      const { error: signInError } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo },
+      })
+      if (signInError) throw signInError
+    } catch (signInError) {
+      setAuthError(signInError.message)
+      setAuthPending(false)
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    const { error: signOutError } = await supabase.auth.signOut()
+    if (signOutError) setAuthError(signOutError.message)
+  }
+
   async function submitReview(event) {
     event.preventDefault()
     setError('')
@@ -34,10 +127,11 @@ export default function Reviews() {
     try {
       const review = await apiRequest('/api/reviews', {
         method: 'POST',
-        body: { displayName, comment, rating },
+        token: session?.access_token,
+        body: { displayName: session ? undefined : displayName, comment, rating },
       })
       setReviews((current) => [review, ...current])
-      setDisplayName('')
+      if (!session) setDisplayName('')
       setComment('')
       setRating(5)
       setNotice('¡Gracias por compartir tu experiencia!')
@@ -52,6 +146,7 @@ export default function Reviews() {
   const average = reviews.length
     ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
     : null
+  const signedInProfile = session ? getProfile(session.user) : null
 
   return (
     <section className="reviews-section section-wrap" id="opiniones">
@@ -67,6 +162,30 @@ export default function Reviews() {
       <div className="review-layout">
         <form className="review-form" onSubmit={submitReview}>
           <h3>Dejá tu opinión</h3>
+          {session ? (
+            <div className="review-signed-in">
+              <ReviewAvatar {...signedInProfile} />
+              <div>
+                <strong>{signedInProfile.displayName}</strong>
+                <small>Publicarás con tu cuenta de {providerLabel(signedInProfile.provider)}.</small>
+              </div>
+              <button className="review-signout" onClick={signOut} type="button">Cerrar sesión</button>
+            </div>
+          ) : (
+            <div className="review-login">
+              <p>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</p>
+              <div className="review-login-actions">
+                <button disabled={authPending || !supabase} onClick={() => signIn('google')} type="button">
+                  {authPending ? 'Conectando…' : 'Continuar con Google'}
+                </button>
+                <button disabled={authPending || !supabase} onClick={() => signIn('facebook')} type="button">
+                  Continuar con Facebook
+                </button>
+              </div>
+              {!supabase && <small>El inicio social estará disponible cuando se configure Supabase en la web.</small>}
+            </div>
+          )}
+          {authError && <p className="form-error" role="alert">{authError}</p>}
           <fieldset className="rating-picker">
             <legend>Tu calificación</legend>
             <div>
@@ -84,10 +203,10 @@ export default function Reviews() {
               ))}
             </div>
           </fieldset>
-          <label>
+          {!session && <label>
             Tu nombre <span className="optional">(opcional)</span>
             <input maxLength="80" onChange={(event) => setDisplayName(event.target.value)} placeholder="Podés dejarlo en blanco" value={displayName} />
-          </label>
+          </label>}
           <label>
             Tu comentario
             <textarea maxLength="1200" minLength="4" onChange={(event) => setComment(event.target.value)} required rows="4" value={comment} />
@@ -97,7 +216,7 @@ export default function Reviews() {
           <button className="button button-primary" disabled={sending} type="submit">
             {sending ? 'Enviando…' : 'Publicar opinión'} <span aria-hidden="true">↗</span>
           </button>
-          <small>La opinión se publica al enviarla. El nombre es opcional y el comentario será público; Rocío puede ocultar contenido inapropiado.</small>
+          <small>Tu comentario será público. Si iniciás sesión, también se mostrarán tu nombre y foto; tu correo no se publica. Rocío puede ocultar contenido inapropiado.</small>
         </form>
 
         <div aria-live="polite" className="review-list">
@@ -111,7 +230,13 @@ export default function Reviews() {
               <StarRating rating={review.rating} />
               <p>{review.comment}</p>
               <div className="review-byline">
-                <strong>{review.displayName || 'Anónimo'}</strong>
+                <span className="review-author">
+                  <ReviewAvatar avatarUrl={review.avatarUrl} displayName={review.displayName || 'Anónimo'} />
+                  <span className="review-author-details">
+                    <strong>{review.displayName || 'Anónimo'}</strong>
+                    {review.authenticatedAccount && <small>Cuenta de {providerLabel(review.authProvider)}</small>}
+                  </span>
+                </span>
                 <time dateTime={review.createdAt}>
                   {new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' }).format(new Date(review.createdAt))}
                 </time>

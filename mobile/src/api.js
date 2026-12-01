@@ -1,12 +1,16 @@
 const apiBase = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
 
 export async function apiRequest(path, options = {}) {
+  const { token, ...requestOptions } = options
+  const headers = {
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...options.headers,
+  }
+  if (token) headers.Authorization = `Bearer ${token}`
+
   const response = await fetch(`${apiBase}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
+    ...requestOptions,
+    headers,
     body: options.body ? JSON.stringify(options.body) : undefined,
   })
 

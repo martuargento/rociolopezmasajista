@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.rociolopez.masajes",
-      "versionCode": 8,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#efe6d6"
@@ -23,7 +23,10 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#efe6d6",
-          "resizeMode": "contain"
+          "resizeMode": "contain",
+          "android": {
+            "image": "./assets/blank-splash.png"
+          }
         }
       ]
     ],

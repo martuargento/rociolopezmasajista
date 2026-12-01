@@ -158,9 +158,11 @@ de hasta 4 MB. Las fotos se optimizan y se guardan en el bucket público
 1. Importá el mismo repositorio en Netlify y elegí `frontend` como directorio
    base. `netlify.toml` define el build y la redirección de rutas de la SPA.
 2. En las variables de entorno de Netlify, definí `VITE_API_URL` con la URL
-   base del backend de Vercel, sin agregar `/api`.
-3. En Vercel, actualizá `CORS_ORIGINS` con el dominio `*.netlify.app` asignado
-   a la web.
+   base del backend de Vercel, sin agregar `/api`, además de
+   `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la clave pública/anon).
+3. En Vercel, actualizá `CORS_ORIGINS` con el dominio exacto asignado a la web
+   (por ejemplo `https://<sitio>.netlify.app`); admite una lista separada por
+   comas, no patrones comodín.
 
 La app Android usa esa misma API: antes de compilar el lanzamiento, configurá
 `EXPO_PUBLIC_API_URL` en `mobile/.env` con la URL base de Vercel. Para el acceso
@@ -171,11 +173,20 @@ En EAS, agregá esas dos variables al entorno `preview` y `production`.
 Google y Facebook se autentican mediante Supabase Auth. Habilitá ambos
 proveedores en **Authentication → Sign In / Providers** e ingresá allí sus
 credenciales OAuth; no las guardes en el repositorio ni en la app. En
-**Authentication → URL Configuration**, permití el callback
-`rocio-masajes://auth/callback`. En las consolas de Google y Meta, configurá
+**Authentication → URL Configuration**, permití
+`rocio-masajes://auth/callback`, la URL local `http://localhost:5173/**` y el
+dominio de Netlify (por ejemplo `https://<sitio>.netlify.app/**`). En las
+consolas de Google y Meta, configurá
 como URI de redirección OAuth de Supabase:
 `https://<PROJECT_REF>.supabase.co/auth/v1/callback`. La app conserva la sesión
 en el dispositivo; al volver, muestra la cuenta activa y permite cerrar sesión.
+En Google Auth Platform → Branding, configurá el nombre y el logo como
+“Rocío López Masajista” y completá la verificación de marca si Google la solicita.
+Para reemplazar el dominio de Supabase que aparece durante la autorización hace
+falta un dominio propio configurado como dominio personalizado de Auth. Google
+controla sus avisos de seguridad por email y la app no puede desactivarlos ni
+modificar su texto; la autenticación de Supabase requiere los permisos de perfil
+y email, pero el email no se guarda en las opiniones ni se muestra públicamente.
 
 Cuando compres el dominio en Cloudflare, agregalo primero como dominio
 personalizado en Netlify y seguí las instrucciones de DNS de Netlify en
@@ -190,6 +201,10 @@ su autorización. No se suben las fotos ni la base local a GitHub. Revisá las
 imágenes antes de volver a cargarlas a Supabase Storage. La app incluye acceso
 social con Google y Facebook una vez configurados los proveedores de Supabase;
 la sesión se conserva en el dispositivo y las opiniones siguen pudiéndose
-publicar sin cuenta.
+publicar sin cuenta. Cuando una persona publica con Google o Facebook, la API
+valida la sesión con Supabase y usa el nombre, la foto y el proveedor verificados;
+el correo no se guarda ni se muestra. Para aplicar el nuevo esquema de opiniones
+y el orden de servicios en producción, ejecutá `npm run db:migrate:deploy` desde
+`backend` con las variables de producción antes de habilitar la función.
 Para Google Play todavía hacen falta la política de privacidad, las
 declaraciones de datos y los recursos de publicación.

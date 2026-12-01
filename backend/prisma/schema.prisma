@@ -34,13 +34,16 @@ model Servicio {
 }
 
 model Opinion {
-  id            Int      @id @default(autoincrement())
-  nombreVisible String   @default("") @map("nombre_visible")
-  calificacion  Int
-  comentario    String
-  oculta        Boolean  @default(false)
-  creadoEn      DateTime @default(now()) @map("creado_en")
-  actualizadoEn DateTime @updatedAt @map("actualizado_en")
+  id                    Int      @id @default(autoincrement())
+  nombreVisible         String   @default("") @map("nombre_visible")
+  calificacion          Int
+  comentario            String
+  oculta                Boolean  @default(false)
+  avatarUrl             String?  @map("avatar_url")
+  proveedorAutenticacion String? @map("proveedor_autenticacion")
+  cuentaAutenticada     Boolean  @default(false) @map("cuenta_autenticada")
+  creadoEn              DateTime @default(now()) @map("creado_en")
+  actualizadoEn         DateTime @updatedAt @map("actualizado_en")
 
   @@index([oculta, creadoEn], map: "opiniones_oculta_creado_en_idx")
   @@map("opiniones")

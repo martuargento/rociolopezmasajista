@@ -1,12 +1,13 @@
 const prisma = require('../lib/prisma')
 const { toApiReview, toApiService } = require('../lib/apiSerializers')
+const { getReviewIdentity } = require('../lib/supabaseAuth')
 
 const validEvents = new Set(['page_view', 'booking_click', 'review_submitted'])
 
 async function listServices(req, res) {
   const services = await prisma.servicio.findMany({
     where: { activo: true },
-    orderBy: { orden: 'asc' },
+    orderBy: [{ orden: 'asc' }, { duracionMinutos: 'desc' }],
   })
   res.json(services.map(toApiService))
 }
@@ -46,21 +47,30 @@ async function listAdminReviews(req, res) {
 }
 
 async function createReview(req, res) {
-  const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : ''
+  const identity = await getReviewIdentity(req.get('authorization'))
+  const guestName = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : ''
   const comment = typeof req.body?.comment === 'string' ? req.body.comment.trim() : ''
   const rating = req.body?.rating
+  const displayName = identity ? identity.displayName : guestName
 
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     res.status(400).json({ error: 'Elegí una calificación de 1 a 5 estrellas.' })
     return
   }
-  if (displayName.length > 80 || comment.length < 4 || comment.length > 1200) {
+  if ((!identity && displayName.length > 80) || comment.length < 4 || comment.length > 1200) {
     res.status(400).json({ error: 'Ingresá un comentario de 4 a 1200 caracteres.' })
     return
   }
 
   const opinion = await prisma.opinion.create({
-    data: { nombreVisible: displayName, calificacion: rating, comentario: comment },
+    data: {
+      nombreVisible: displayName,
+      calificacion: rating,
+      comentario: comment,
+      avatarUrl: identity?.avatarUrl,
+      proveedorAutenticacion: identity?.provider,
+      cuentaAutenticada: Boolean(identity),
+    },
   })
   res.status(201).json(toApiReview(opinion))
 }

@@ -30,17 +30,17 @@ async function seed() {
 
   const servicios = [
     {
-      slug: 'pausa-alivio',
-      nombre: 'Pausa alivio',
-      duracionMinutos: 30,
-      descripcion: 'Descontracturante con piedras calientes',
-      orden: 1,
-    },
-    {
       slug: 'ritual-profundo',
       nombre: 'Ritual profundo',
       duracionMinutos: 60,
       descripcion: 'Masaje completo con piedras calientes',
+      orden: 1,
+    },
+    {
+      slug: 'pausa-alivio',
+      nombre: 'Pausa alivio',
+      duracionMinutos: 30,
+      descripcion: 'Descontracturante con piedras calientes',
       orden: 2,
     },
   ]
