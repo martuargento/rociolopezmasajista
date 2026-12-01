@@ -1,0 +1,162 @@
+# Rocío López Masajes
+
+Proyecto multiplataforma organizado en `frontend/` (React/Vite), `mobile/`
+(Expo/React Native) y `backend/` (Express/Prisma). La API usa PostgreSQL en
+Supabase y Supabase Storage para las imágenes en producción.
+
+## Funcionalidad implementada
+
+- Web y app Android consultan los mismos servicios, precios, fotos, testimonios
+  antiguos y opiniones.
+- La solicitud de turno abre WhatsApp con el servicio, precio publicado (si lo
+  hay), fecha y horario elegidos. Es una consulta: Rocío confirma disponibilidad
+  por WhatsApp.
+- Las opiniones aceptan estrellas y comentario, permiten publicar como anónimo
+  y aparecen inmediatamente. El admin puede ocultarlas o borrarlas.
+- El admin puede cambiar precios, cargar fotos del gabinete/formación/sesiones y
+  cargar capturas antiguas de WhatsApp o Facebook por lotes y ordenar las imágenes.
+- En cada foto de la galería, el admin puede asignar una imagen destacada para la
+  portada, cada duración de masaje o el gabinete. La imagen también permanece en
+  la galería; al quitarla o esconderla, vuelve la ilustración original.
+- Los visitantes pueden ampliar las fotos a pantalla completa y recorrerlas en el
+  orden que eligió el admin.
+- Las métricas cuentan eventos agregados por día. No guardan IP, identidad ni
+  datos personales de visitantes.
+- La cuenta de administración se crea con variables de entorno. No hay
+  credenciales precargadas ni escritas en el código.
+
+## Requisitos
+
+Node.js 22 y npm. Necesitás un proyecto Supabase para la base PostgreSQL y el
+almacenamiento de imágenes. Las capturas o fotos deben ser JPG, PNG o WebP y
+pesar hasta 4 MB, límite ajustado para las funciones serverless de Vercel.
+
+## Iniciar en Windows
+
+### 1. Preparar Supabase
+
+1. Creá un proyecto Supabase.
+2. En **Connect**, copiá la URI del **Transaction pooler** (puerto 6543) para
+   `DATABASE_URL`, y la URI del **Session pooler** (puerto 5432) para
+   `DIRECT_URL`. Codificá los caracteres especiales de la contraseña para URL.
+3. En **Storage**, creá un bucket público llamado `rocio-media`.
+4. Guardá la URL del proyecto y la clave `service_role` para el backend.
+   Nunca las incluyas en el frontend, la app ni en GitHub.
+
+La aplicación inicia con una base Supabase nueva: las migraciones crean las
+tablas y el seed carga los servicios y la cuenta admin. La base SQLite y las
+imágenes locales existentes se conservan en tu computadora; no se migran ni se
+publican automáticamente.
+
+### 2. API y base de datos
+
+Desde `backend`, copiá la plantilla y completá las variables privadas de
+Supabase y administración en `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Antes de continuar, abrí `.env` y completá `DATABASE_URL`, `DIRECT_URL`,
+`JWT_SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SUPABASE_URL` y
+`SUPABASE_SERVICE_ROLE_KEY`. Luego:
+
+```powershell
+npm install
+npm run db:generate
+npm run db:migrate:deploy
+npm run db:seed
+npm run dev
+```
+
+Usá una contraseña nueva, única y de al menos 12 caracteres. Generá
+`JWT_SECRET_KEY` con:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+Durante el desarrollo local se permiten hasta 100 intentos fallidos de inicio de
+sesión cada 15 minutos; en producción el límite es de 10. Los inicios de sesión
+correctos no cuentan contra ese límite.
+
+API: `http://localhost:8000`; salud: `http://localhost:8000/api/health`.
+
+### 3. Web
+
+En otra terminal, desde `frontend`:
+
+```powershell
+Copy-Item .env.example .env.local
+npm install
+npm run dev
+```
+
+Web: `http://localhost:5173`; administración: `http://localhost:5173/admin`.
+En desarrollo, Vite redirige `/api` al backend local. `VITE_API_URL` solo hace
+falta si la API está en otro host.
+
+### 4. Android
+
+Desde `mobile`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Editá `EXPO_PUBLIC_API_URL` en `mobile/.env`: en un teléfono físico reemplazá
+`192.168.1.10` por la IP local de la computadora y permití conexiones al puerto
+8000 en la red local. Luego:
+
+```powershell
+npm install
+npm start
+```
+
+Escaneá el QR con Expo Go. La app obtiene los precios, fotos y opiniones de la
+misma API que la web.
+
+## Publicar la API en Vercel
+
+1. Importá el repositorio en Vercel y elegí `backend` como **Root Directory**.
+   El `server.js` exporta Express para Vercel y sigue sirviendo la API local con
+   `npm run dev`.
+2. Configurá estas variables en Vercel, sin agregarlas al repositorio:
+   `DATABASE_URL` (Transaction pooler), `DIRECT_URL` (Session pooler),
+   `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` y
+   `CORS_ORIGINS`. Generá un `JWT_SECRET_KEY` nuevo y aleatorio.
+3. Antes de usar la API, desde `backend` ejecutá una vez
+   `npm run db:migrate:deploy` y `npm run db:seed` con `.env` configurado. La
+   compilación de Vercel genera Prisma Client, pero no modifica la base.
+
+Vercel usa el límite de 4.5 MB por solicitud; por eso el panel acepta imágenes
+de hasta 4 MB. Las fotos se optimizan y se guardan en el bucket público
+`rocio-media` usando la clave de servicio solo desde el backend.
+
+## Publicar la web en Netlify
+
+1. Importá el mismo repositorio en Netlify y elegí `frontend` como directorio
+   base. `netlify.toml` define el build y la redirección de rutas de la SPA.
+2. En las variables de entorno de Netlify, definí `VITE_API_URL` con la URL
+   base del backend de Vercel, sin agregar `/api`.
+3. En Vercel, actualizá `CORS_ORIGINS` con el dominio `*.netlify.app` asignado
+   a la web.
+
+La app Android usa esa misma API: antes de compilar el lanzamiento, configurá
+`EXPO_PUBLIC_API_URL` en `mobile/.env` con la URL base de Vercel.
+
+Cuando compres el dominio en Cloudflare, agregalo primero como dominio
+personalizado en Netlify y seguí las instrucciones de DNS de Netlify en
+Cloudflare. Después sumá el dominio y su variante `www` a `CORS_ORIGINS` en
+Vercel.
+
+## Privacidad y publicación
+
+Antes de publicar capturas antiguas, obtené permiso y ocultá nombres, teléfonos,
+fotos de perfil u otros datos personales. Publicá imágenes de clientes solo con
+su autorización. No se suben las fotos ni la base local a GitHub. Revisá las
+imágenes antes de volver a cargarlas a Supabase Storage. No se conectó todavía
+inicio de sesión social; las opiniones pueden dejarse sin cuenta.
+Para Google Play todavía hacen falta la política de privacidad, las
+declaraciones de datos y los recursos de publicación.

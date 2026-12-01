@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react'
+import { apiImageUrl, apiRequest, trackEvent } from './api'
+import ContentGallery from './components/ContentGallery'
+import Reviews from './components/Reviews'
+
+const whatsappNumber = '5491166571262'
+
+function whatsappLink(message) {
+  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`
+}
+
+function BookingDialog({ selectedService, services, onSelectService, onClose }) {
+  const [name, setName] = useState('')
+  const [date, setDate] = useState('')
+  const [time, setTime] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+
+  const today = new Date()
+  const minDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+
+  function submitRequest(event) {
+    event.preventDefault()
+    if (!date || !time) {
+      setError('Elegí el día y el horario que preferís.')
+      return
+    }
+
+    const formattedDate = new Intl.DateTimeFormat('es-AR', {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(`${date}T12:00:00Z`))
+    const lines = [
+      'Hola Rocío, quisiera consultar por un turno:',
+      `• Servicio: ${selectedService.name} (${selectedService.durationMinutes} min)`,
+      selectedService.priceArs > 0
+        ? `• Precio publicado: ${new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(selectedService.priceArs)}`
+        : '• Precio: a confirmar',
+      `• Día: ${formattedDate}`,
+      `• Horario preferido: ${time}`,
+      name.trim() ? `• Mi nombre: ${name.trim()}` : '',
+      note.trim() ? `• Comentario: ${note.trim()}` : '',
+      '',
+      'Entiendo que el turno queda sujeto a confirmación.',
+    ].filter(Boolean)
+
+    window.open(whatsappLink(lines.join('\n')), '_blank', 'noopener,noreferrer')
+    void trackEvent('booking_click')
+    onClose()
+  }
+
+  if (!selectedService) return null
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={onClose}>
+      <section
+        aria-labelledby="booking-title"
+        aria-modal="true"
+        className="booking-dialog"
+        onMouseDown={(event) => event.stopPropagation()}
+        role="dialog"
+      >
+        <button aria-label="Cerrar" className="dialog-close" onClick={onClose} type="button">
+          ×
+        </button>
+        <span className="eyebrow">Tu momento empieza acá</span>
+        <h2 id="booking-title">Pedí tu turno</h2>
+        <p className="dialog-intro">
+          Elegí una fecha y un horario tentativos. Rocío te responderá por WhatsApp para confirmar.
+        </p>
+        <form className="booking-form" onSubmit={submitRequest}>
+          <label>
+            Servicio
+            <select
+              onChange={(event) => {
+                const service = services.find((item) => String(item.id) === event.target.value)
+                if (service) onSelectService(service)
+              }}
+              value={selectedService.id}
+            >
+              {services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {service.name} · {service.durationMinutes} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="form-row">
+            <label>
+              Día que preferís
+              <input min={minDate} onChange={(event) => setDate(event.target.value)} required type="date" value={date} />
+            </label>
+            <label>
+              Horario
+              <input onChange={(event) => setTime(event.target.value)} required type="time" value={time} />
+            </label>
+          </div>
+          <label>
+            Tu nombre <span className="optional">(opcional)</span>
+            <input autoComplete="name" onChange={(event) => setName(event.target.value)} placeholder="¿Cómo te llamás?" value={name} />
+          </label>
+          <label>
+            ¿Querés contarme algo? <span className="optional">(opcional)</span>
+            <textarea onChange={(event) => setNote(event.target.value)} placeholder="Por ejemplo, qué zona te gustaría trabajar" rows="3" value={note} />
+          </label>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="button button-primary form-submit" type="submit">
+            Pedir turno por WhatsApp <span aria-hidden="true">↗</span>
+          </button>
+          <p className="form-footnote">Enviar la consulta no confirma una reserva ni tiene costo.</p>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function App() {
+  const [selectedService, setSelectedService] = useState(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [services, setServices] = useState([])
+  const [featuredImages, setFeaturedImages] = useState([])
+  const [servicesError, setServicesError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    apiRequest('/api/services')
+      .then((items) => {
+        if (active) setServices(items)
+      })
+      .catch((error) => {
+        if (active) setServicesError(error.message)
+      })
+    apiRequest('/api/content/featured')
+      .then((items) => {
+        if (active) setFeaturedImages(items)
+      })
+      .catch((error) => {
+        console.error('No se pudieron cargar las imágenes destacadas:', error)
+      })
+    void trackEvent('page_view')
+    return () => { active = false }
+  }, [])
+
+  const featuredByCategory = Object.fromEntries(
+    featuredImages.map((item) => [item.category, item]),
+  )
+
+  function openBooking(service) {
+    const selected = service || services[0]
+    if (!selected) {
+      setServicesError('No pudimos cargar los servicios. Probá de nuevo más tarde.')
+      return
+    }
+    setSelectedService(selected)
+    setMenuOpen(false)
+  }
+
+  return (
+    <>
+      <header className="site-header">
+        <a aria-label="Rocío López Masajes, inicio" className="brand" href="#inicio">
+          <span className="brand-mark">R</span>
+          <span className="brand-copy">
+            <strong>Rocío López</strong>
+            <small>MASAJES & BIENESTAR</small>
+          </span>
+        </a>
+        <button
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+          className="menu-toggle"
+          onClick={() => setMenuOpen(!menuOpen)}
+          type="button"
+        >
+          {menuOpen ? '×' : '☰'}
+        </button>
+        <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
+          <a href="#experiencia" onClick={() => setMenuOpen(false)}>La experiencia</a>
+          <a href="#masajes" onClick={() => setMenuOpen(false)}>Masajes</a>
+          <a href="#galeria" onClick={() => setMenuOpen(false)}>Fotos</a>
+          <a href="#espacio" onClick={() => setMenuOpen(false)}>El espacio</a>
+          <a href="#opiniones" onClick={() => setMenuOpen(false)}>Opiniones</a>
+          <a className="nav-cta" href="#turnos" onClick={(event) => { event.preventDefault(); openBooking() }}>
+            Pedir un turno <span aria-hidden="true">↗</span>
+          </a>
+        </nav>
+      </header>
+
+      <main>
+        <section className="hero" id="inicio">
+          <div className="hero-copy">
+            <span className="eyebrow"><span className="eyebrow-dot" /> GRAND BOURG · BUENOS AIRES</span>
+            <h1>Un espacio para<br /><em>volver a vos.</em></h1>
+            <p className="hero-description">
+              Aflojá las tensiones, bajá el ritmo y regalate un momento de cuidado. Un masaje pensado para cómo te sentís hoy.
+            </p>
+            <div className="hero-actions">
+              <button className="button button-primary" onClick={() => openBooking()} type="button">
+                Encontrá tu momento <span aria-hidden="true">↗</span>
+              </button>
+              <a className="text-link" href="#experiencia">Conocé la experiencia <span aria-hidden="true">↓</span></a>
+            </div>
+            <div className="hero-note">
+              <span className="note-line" />
+              <span>Un trato cercano, en un espacio tranquilo y cuidado.</span>
+            </div>
+          </div>
+          {featuredByCategory['featured-hero'] ? (
+            <div className="hero-art hero-art-photo">
+              <img alt={featuredByCategory['featured-hero'].caption || 'Foto destacada de Rocío López Masajes'} src={apiImageUrl(featuredByCategory['featured-hero'].imageUrl)} />
+            </div>
+          ) : (
+            <div aria-label="Ilustración abstracta de piedras calientes y hojas" className="hero-art" role="img">
+              <div className="art-sun" />
+              <div className="art-leaf leaf-one" />
+              <div className="art-leaf leaf-two" />
+              <div className="art-stone stone-back" />
+              <div className="art-stone stone-mid" />
+              <div className="art-stone stone-front" />
+              <span className="art-caption">RESPIRÁ · SOLTÁ · DESCANSÁ</span>
+              <span className="art-vertical">PIEDRAS CALIENTES</span>
+            </div>
+          )}
+          <a className="scroll-cue" href="#experiencia"><span /> Deslizá para descubrir</a>
+        </section>
+
+        <section className="intro-section section-wrap" id="experiencia">
+          <div className="section-label"><span>01</span> UNA PAUSA CON INTENCIÓN</div>
+          <div className="intro-content">
+            <h2>Tu cuerpo también<br />necesita <em>que lo escuches.</em></h2>
+            <div className="intro-text">
+              <p>
+                A veces el cuerpo pide bajar un cambio. En cada sesión, Rocío combina escucha, manos expertas y un ambiente sereno para que puedas soltar tensiones a tu propio ritmo.
+              </p>
+              <a className="text-link" href="#masajes">Descubrí los masajes <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+          <div className="values-row">
+            <div><span className="value-icon">✳</span><strong>Atención personal</strong><small>Cada cuerpo es distinto.</small></div>
+            <div><span className="value-icon">◌</span><strong>Un espacio tranquilo</strong><small>Un momento solo para vos.</small></div>
+            <div><span className="value-icon">⌁</span><strong>Calor que acompaña</strong><small>Piedras calientes en tu sesión.</small></div>
+          </div>
+        </section>
+
+        <section className="services-section" id="masajes">
+          <div className="section-wrap">
+            <div className="services-heading">
+              <div>
+                <div className="section-label section-label-light"><span>02</span> ELEGÍ TU PAUSA</div>
+                <h2>Un masaje, <em>a tu manera.</em></h2>
+              </div>
+              <p>Dos duraciones para que encuentres la que mejor acompaña tu día.</p>
+            </div>
+            <div className="service-grid">
+              {services.map((service, index) => (
+                <article className="service-card" key={service.id}>
+                  <div className="service-topline"><span>{String(index + 1).padStart(2, '0')} / SESIÓN</span><span>{service.durationMinutes} min</span></div>
+                  {featuredByCategory[`featured-service-${service.durationMinutes}`] ? (
+                    <div className="service-illustration service-illustration-photo">
+                      <img
+                        alt={featuredByCategory[`featured-service-${service.durationMinutes}`].caption || `Foto del masaje de ${service.durationMinutes} minutos`}
+                        loading="lazy"
+                        src={apiImageUrl(featuredByCategory[`featured-service-${service.durationMinutes}`].imageUrl)}
+                      />
+                    </div>
+                  ) : (
+                    <div className="service-illustration" aria-hidden="true">
+                      <span className="service-orbit orbit-a" />
+                      <span className="service-orbit orbit-b" />
+                      <span className="service-sun" />
+                    </div>
+                  )}
+                  <h3>{service.name}</h3>
+                  <p>{service.durationMinutes === 30
+                    ? 'Un momento enfocado en las zonas que más necesitan soltar.'
+                    : 'Una experiencia completa para aflojar tensiones y descansar.'}</p>
+                  <span className="service-detail">{service.description}</span>
+                  <div className="service-bottom">
+                    <span>{service.priceArs > 0
+                      ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(service.priceArs)
+                      : 'Precio a consultar'}</span>
+                    <button aria-label={`Pedir turno para ${service.name}`} onClick={() => openBooking(service)} type="button">↗</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {servicesError
+              ? <p className="price-note price-error" role="alert">{servicesError}</p>
+              : <p className="price-note">{services.length
+                ? 'Los valores se confirman por WhatsApp si todavía no fueron publicados.'
+                : 'Cargando servicios…'}</p>}
+          </div>
+        </section>
+
+        <section className="story-section section-wrap" id="espacio">
+          {featuredByCategory['featured-space'] ? (
+            <div className="story-art story-art-photo">
+              <img alt={featuredByCategory['featured-space'].caption || 'Foto del gabinete de masajes'} loading="lazy" src={apiImageUrl(featuredByCategory['featured-space'].imageUrl)} />
+            </div>
+          ) : (
+            <div className="story-art">
+              <div className="story-art-inner">
+                <span className="story-plant plant-a" />
+                <span className="story-plant plant-b" />
+                <span className="story-window" />
+                <span className="story-table" />
+                <span className="story-art-label">UN RINCÓN PARA PAUSAR</span>
+              </div>
+            </div>
+          )}
+          <div className="story-copy">
+            <div className="section-label"><span>03</span> EL ESPACIO</div>
+            <h2>Un lugar cálido.<br /><em>Tu momento.</em></h2>
+            <p>
+              Un gabinete preparado con dedicación para que te sientas cómoda desde que llegás. Estamos en Grand Bourg, Malvinas Argentinas.
+            </p>
+            <a
+              className="text-link"
+              href="https://maps.google.com/?q=Felipe+Lavallol+375+Grand+Bourg+Buenos+Aires"
+              rel="noreferrer"
+              target="_blank"
+            >
+              Cómo llegar <span aria-hidden="true">↗</span>
+            </a>
+            <div className="address-card">
+              <span className="address-pin">⌖</span>
+              <span><strong>Felipe Lavallol 375</strong><small>Grand Bourg · Malvinas Argentinas</small></span>
+            </div>
+          </div>
+        </section>
+
+        <section className="gallery-section section-wrap" id="galeria">
+          <div className="section-label"><span>04</span> EL ESPACIO Y SU HISTORIA</div>
+          <div className="gallery-heading">
+            <h2>Un poquito <em>de este lugar.</em></h2>
+            <p>El gabinete, las sesiones y la formación de Rocío, en imágenes.</p>
+          </div>
+          <ContentGallery type="gallery" />
+        </section>
+
+        <section className="legacy-section">
+          <div className="section-wrap legacy-inner">
+            <span className="legacy-flower" aria-hidden="true">✳</span>
+            <div className="section-label"><span>05</span> PALABRAS QUE ACOMPAÑAN</div>
+            <h2>Las experiencias de quienes<br /><em>ya pasaron por acá.</em></h2>
+            <p>
+              Mensajes antiguos de WhatsApp y Facebook, presentados como testimonios y separados de las nuevas opiniones con estrellas.
+            </p>
+            <ContentGallery type="testimonial" />
+          </div>
+        </section>
+
+        <Reviews />
+
+        <section className="closing-cta" id="turnos">
+          <div className="closing-orb orb-one" />
+          <div className="closing-orb orb-two" />
+          <div className="section-label section-label-light"><span>UN MOMENTO PARA VOS</span></div>
+          <h2>¿Tu cuerpo te está<br /><em>pidiendo una pausa?</em></h2>
+          <p>Contame qué necesitás. Vemos juntas qué momento te queda mejor.</p>
+          <button className="button button-cream" onClick={() => openBooking()} type="button">
+            Consultar por WhatsApp <span aria-hidden="true">↗</span>
+          </button>
+          <small>La solicitud queda pendiente hasta que Rocío confirme disponibilidad.</small>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <a aria-label="Rocío López, inicio" className="brand footer-brand" href="#inicio">
+          <span className="brand-mark">R</span>
+          <span className="brand-copy"><strong>Rocío López</strong><small>MASAJES & BIENESTAR</small></span>
+        </a>
+        <span className="footer-address">Felipe Lavallol 375 · Grand Bourg</span>
+        <a className="footer-whatsapp" href={whatsappLink('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">
+          Escribime por WhatsApp ↗
+        </a>
+        <a className="footer-admin-link" href="/admin">Administración</a>
+        <span className="copyright">© {new Date().getFullYear()} Rocío López</span>
+        <span className="footer-disclosure">Medimos actividad con conteos agregados, sin guardar IP ni identificar visitantes.</span>
+      </footer>
+
+      <BookingDialog
+        onClose={() => setSelectedService(null)}
+        onSelectService={setSelectedService}
+        selectedService={selectedService}
+        services={services}
+      />
+    </>
+  )
+}
+
+export default App

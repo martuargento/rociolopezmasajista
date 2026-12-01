@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/rociomasajes
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/rociomasajes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend
+        run: npm ci --prefix backend
+      - name: Validate Prisma and backend syntax
+        working-directory: backend
+        run: |
+          npx prisma generate
+          npx prisma validate
+          node --check server.js
+          node --check src/config/app.js
+          node --check src/controllers/content.controller.js
+          node --check src/lib/supabaseStorage.js
+      - name: Install and build web
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
+      - name: Export Android app
+        working-directory: mobile
+        run: |
+          npm ci
+          npx expo export --platform android

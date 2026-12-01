@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.expo/
+.env
+.env.*
+!.env.example
+android/
+ios/
+*.db
+backend/media/
+.vercel/
+.netlify/

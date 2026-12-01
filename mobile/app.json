@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Rocío López Masajes",
+    "slug": "rocio-lopez-masajes",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.rociolopez.masajes"
+    },
+    "plugins": [
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}
