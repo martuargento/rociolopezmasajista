@@ -163,7 +163,11 @@ function App() {
     <>
       <header className="site-header">
         <a aria-label="Rocío López Masajes, inicio" className="brand" href="#inicio">
-          <img alt="" className="brand-logo" src="/logo.png" />
+          <span className="brand-mark">R</span>
+          <span className="brand-copy">
+            <strong>Rocío López</strong>
+            <small>MASAJES & BIENESTAR</small>
+          </span>
         </a>
         <button
           aria-expanded={menuOpen}
@@ -367,7 +371,11 @@ function App() {
 
       <footer className="site-footer">
         <a aria-label="Rocío López, inicio" className="brand footer-brand" href="#inicio">
-          <img alt="" className="brand-logo" src="/logo.png" />
+          <span className="brand-mark">R</span>
+          <span className="brand-copy">
+            <strong>Rocío López</strong>
+            <small>MASAJES & BIENESTAR</small>
+          </span>
         </a>
         <span className="footer-address">Felipe Lavallol 375 · Grand Bourg</span>
         <a className="footer-whatsapp" href={whatsappLink('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">

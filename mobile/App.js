@@ -358,7 +358,10 @@ export default function App() {
               <View accessibilityLabel="Rocío López" style={styles.logo}>
                 <Text style={styles.logoText}>R</Text>
               </View>
-              <Text style={styles.authGateKicker}>MASAJES & BIENESTAR</Text>
+              <View>
+                <Text style={styles.brand}>Rocío López</Text>
+                <Text style={styles.brandCaption}>MASAJES & BIENESTAR</Text>
+              </View>
             </View>
             <Text style={styles.authGateTitle}>Un espacio para volver a vos.</Text>
             <Text style={styles.authGateDescription}>
@@ -789,10 +792,9 @@ const styles = StyleSheet.create({
   content: { paddingBottom: 30 },
   authGateScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   authGate: { marginHorizontal: 22, padding: 24, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e1e2d7' },
-  authGateBrand: { alignItems: 'center', marginBottom: 21 },
+  authGateBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, marginBottom: 21 },
   logo: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: '#496552', alignItems: 'center', justifyContent: 'center' },
   logoText: { color: '#496552', fontSize: 23, fontFamily: 'serif' },
-  authGateKicker: { color: '#72796f', fontSize: 8, letterSpacing: 1.6, marginTop: 9 },
   authGateTitle: { color: '#23332d', fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
   authGateDescription: { color: '#6b756d', fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
   authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: '#496552' },
