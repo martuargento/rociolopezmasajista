@@ -48,6 +48,13 @@ tablas y el seed carga los servicios y la cuenta admin. La base SQLite y las
 imágenes locales existentes se conservan en tu computadora; no se migran ni se
 publican automáticamente.
 
+En Supabase, los modelos, tablas y columnas de la aplicación usan nombres en
+español: `administradores`, `servicios`, `opiniones`, `imagenes` y
+`analiticas`. Las columnas usan `snake_case`; la tabla interna
+`_prisma_migrations` conserva su nombre estándar.
+Los serializadores del backend mantienen el contrato JSON existente para no
+romper la web ni la app móvil.
+
 ### 2. API y base de datos
 
 Desde `backend`, copiá la plantilla y completá las variables privadas de

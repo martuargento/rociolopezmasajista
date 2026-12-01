@@ -1,13 +1,14 @@
 const prisma = require('../lib/prisma')
+const { toApiReview, toApiService } = require('../lib/apiSerializers')
 
 const validEvents = new Set(['page_view', 'booking_click', 'review_submitted'])
 
 async function listServices(req, res) {
-  const services = await prisma.service.findMany({
-    where: { active: true },
-    orderBy: { sortOrder: 'asc' },
+  const services = await prisma.servicio.findMany({
+    where: { activo: true },
+    orderBy: { orden: 'asc' },
   })
-  res.json(services)
+  res.json(services.map(toApiService))
 }
 
 async function updateService(req, res) {
@@ -21,27 +22,27 @@ async function updateService(req, res) {
     res.status(400).json({ error: 'El precio debe ser un importe válido en pesos.' })
     return
   }
-  const existing = await prisma.service.findUnique({ where: { id } })
+  const existing = await prisma.servicio.findUnique({ where: { id } })
   if (!existing) {
     res.status(404).json({ error: 'No se encontró el servicio.' })
     return
   }
-  const service = await prisma.service.update({ where: { id }, data: { priceArs } })
-  res.json(service)
+  const servicio = await prisma.servicio.update({ where: { id }, data: { precioArs: priceArs } })
+  res.json(toApiService(servicio))
 }
 
 async function listReviews(req, res) {
-  const reviews = await prisma.review.findMany({
-    where: { hidden: false },
-    orderBy: { createdAt: 'desc' },
+  const opiniones = await prisma.opinion.findMany({
+    where: { oculta: false },
+    orderBy: { creadoEn: 'desc' },
     take: 100,
   })
-  res.json(reviews)
+  res.json(opiniones.map(toApiReview))
 }
 
 async function listAdminReviews(req, res) {
-  const reviews = await prisma.review.findMany({ orderBy: { createdAt: 'desc' }, take: 300 })
-  res.json(reviews)
+  const opiniones = await prisma.opinion.findMany({ orderBy: { creadoEn: 'desc' }, take: 300 })
+  res.json(opiniones.map(toApiReview))
 }
 
 async function createReview(req, res) {
@@ -58,10 +59,10 @@ async function createReview(req, res) {
     return
   }
 
-  const review = await prisma.review.create({
-    data: { displayName, rating, comment },
+  const opinion = await prisma.opinion.create({
+    data: { nombreVisible: displayName, calificacion: rating, comentario: comment },
   })
-  res.status(201).json(review)
+  res.status(201).json(toApiReview(opinion))
 }
 
 async function setReviewVisibility(req, res) {
@@ -71,13 +72,13 @@ async function setReviewVisibility(req, res) {
     res.status(400).json({ error: 'La solicitud de moderación no es válida.' })
     return
   }
-  const existing = await prisma.review.findUnique({ where: { id } })
+  const existing = await prisma.opinion.findUnique({ where: { id } })
   if (!existing) {
     res.status(404).json({ error: 'No se encontró la opinión.' })
     return
   }
-  const review = await prisma.review.update({ where: { id }, data: { hidden } })
-  res.json(review)
+  const opinion = await prisma.opinion.update({ where: { id }, data: { oculta: hidden } })
+  res.json(toApiReview(opinion))
 }
 
 async function deleteReview(req, res) {
@@ -86,12 +87,12 @@ async function deleteReview(req, res) {
     res.status(400).json({ error: 'La reseña solicitada no es válida.' })
     return
   }
-  const existing = await prisma.review.findUnique({ where: { id } })
+  const existing = await prisma.opinion.findUnique({ where: { id } })
   if (!existing) {
     res.status(404).json({ error: 'No se encontró la opinión.' })
     return
   }
-  await prisma.review.delete({ where: { id } })
+  await prisma.opinion.delete({ where: { id } })
   res.status(204).end()
 }
 
@@ -102,26 +103,26 @@ async function trackEvent(req, res) {
     return
   }
   const dayKey = new Date().toISOString().slice(0, 10)
-  await prisma.analyticsEvent.create({ data: { name, dayKey } })
+  await prisma.analitica.create({ data: { nombre: name, fecha: dayKey } })
   res.status(202).json({ accepted: true })
 }
 
 async function getMetrics(req, res) {
   const since = new Date()
   since.setUTCDate(since.getUTCDate() - 29)
-  const events = await prisma.analyticsEvent.groupBy({
-    by: ['dayKey', 'name'],
-    where: { createdAt: { gte: since } },
+  const eventos = await prisma.analitica.groupBy({
+    by: ['fecha', 'nombre'],
+    where: { creadoEn: { gte: since } },
     _count: { _all: true },
-    orderBy: { dayKey: 'asc' },
+    orderBy: { fecha: 'asc' },
   })
-  const reviewsCount = await prisma.review.count()
-  const visibleContentCount = await prisma.contentItem.count({ where: { visible: true } })
+  const cantidadOpiniones = await prisma.opinion.count()
+  const cantidadContenidoVisible = await prisma.imagen.count({ where: { visible: true } })
   res.json({
     since: since.toISOString().slice(0, 10),
-    events: events.map(({ dayKey, name, _count }) => ({ day: dayKey, name, count: _count._all })),
-    reviewsCount,
-    visibleContentCount,
+    events: eventos.map(({ fecha, nombre, _count }) => ({ day: fecha, name: nombre, count: _count._all })),
+    reviewsCount: cantidadOpiniones,
+    visibleContentCount: cantidadContenidoVisible,
     privacy: 'No se registran IP, identificadores de usuario ni datos personales de visitantes.',
   })
 }

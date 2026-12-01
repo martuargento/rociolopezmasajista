@@ -3,6 +3,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { v2: cloudinary } = require('cloudinary')
 const sharp = require('sharp')
+const { toApiGalleryItem } = require('../lib/apiSerializers')
 const prisma = require('../lib/prisma')
 const { getSupabaseStorage, isSupabaseStorageConfigured } = require('../lib/supabaseStorage')
 const { matchesImageSignature } = require('../middleware/upload')
@@ -62,8 +63,8 @@ async function storeImage(file) {
     }
 
     return {
-      imageUrl: storage.getPublicUrl(fileName).data.publicUrl,
-      storageKey: `supabase:${fileName}`,
+      urlImagen: storage.getPublicUrl(fileName).data.publicUrl,
+      claveAlmacenamiento: `supabase:${fileName}`,
     }
   }
 
@@ -80,7 +81,7 @@ async function storeImage(file) {
       )
       stream.end(optimizedBuffer)
     })
-    return { imageUrl: result.secure_url, storageKey: result.public_id }
+    return { urlImagen: result.secure_url, claveAlmacenamiento: result.public_id }
   }
 
   if (process.env.NODE_ENV === 'production') {
@@ -92,18 +93,18 @@ async function storeImage(file) {
   const fileName = `${randomUUID()}.webp`
   await fs.mkdir(mediaDirectory, { recursive: true })
   await fs.writeFile(path.join(mediaDirectory, fileName), optimizedBuffer, { flag: 'wx' })
-  return { imageUrl: `/media/${fileName}`, storageKey: `local:${fileName}` }
+  return { urlImagen: `/media/${fileName}`, claveAlmacenamiento: `local:${fileName}` }
 }
 
 async function deleteStoredImage(item) {
-  if (item.storageKey.startsWith('local:')) {
-    const fileName = path.basename(item.storageKey.slice('local:'.length))
+  if (item.claveAlmacenamiento.startsWith('local:')) {
+    const fileName = path.basename(item.claveAlmacenamiento.slice('local:'.length))
     await fs.rm(path.join(mediaDirectory, fileName), { force: true })
     return
   }
 
-  if (item.storageKey.startsWith('supabase:')) {
-    const fileName = path.basename(item.storageKey.slice('supabase:'.length))
+  if (item.claveAlmacenamiento.startsWith('supabase:')) {
+    const fileName = path.basename(item.claveAlmacenamiento.slice('supabase:'.length))
     const { error } = await getSupabaseStorage().remove([fileName])
     if (error) {
       throw new Error('No se pudo borrar la imagen de Supabase Storage.')
@@ -111,13 +112,13 @@ async function deleteStoredImage(item) {
     return
   }
 
-  if (item.storageKey && cloudinaryConfigured()) {
+  if (item.claveAlmacenamiento && cloudinaryConfigured()) {
     cloudinary.config({
       cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
       api_key: process.env.CLOUDINARY_API_KEY,
       api_secret: process.env.CLOUDINARY_API_SECRET,
     })
-    const result = await cloudinary.uploader.destroy(item.storageKey, { resource_type: 'image' })
+    const result = await cloudinary.uploader.destroy(item.claveAlmacenamiento, { resource_type: 'image' })
     if (result.result !== 'ok' && result.result !== 'not found') {
       throw new Error('No se pudo borrar la imagen del almacenamiento.')
     }
@@ -130,23 +131,23 @@ async function listPublic(req, res) {
     res.status(400).json({ error: 'Tipo de contenido no válido.' })
     return
   }
-  const items = await prisma.contentItem.findMany({
-    where: { type, visible: true },
-    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  const items = await prisma.imagen.findMany({
+    where: { tipo: type, visible: true },
+    orderBy: [{ orden: 'asc' }, { creadoEn: 'desc' }],
   })
-  res.json(items)
+  res.json(items.map(toApiGalleryItem))
 }
 
 async function listFeatured(req, res) {
-  const items = await prisma.contentItem.findMany({
+  const items = await prisma.imagen.findMany({
     where: {
-      type: 'gallery',
+      tipo: 'gallery',
       visible: true,
-      category: { in: [...featuredCategories.keys()] },
+      categoria: { in: [...featuredCategories.keys()] },
     },
-    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+    orderBy: [{ orden: 'asc' }, { creadoEn: 'desc' }],
   })
-  res.json(items)
+  res.json(items.map(toApiGalleryItem))
 }
 
 async function listAdmin(req, res) {
@@ -155,11 +156,11 @@ async function listAdmin(req, res) {
     res.status(400).json({ error: 'Tipo de contenido no válido.' })
     return
   }
-  const items = await prisma.contentItem.findMany({
-    where: { type },
-    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  const items = await prisma.imagen.findMany({
+    where: { tipo: type },
+    orderBy: [{ orden: 'asc' }, { creadoEn: 'desc' }],
   })
-  res.json(items)
+  res.json(items.map(toApiGalleryItem))
 }
 
 async function create(req, res) {
@@ -192,10 +193,16 @@ async function create(req, res) {
 
   const stored = await storeImage(req.file)
   try {
-    const item = await prisma.contentItem.create({
-      data: { type, category, caption, source, ...stored },
+    const item = await prisma.imagen.create({
+      data: {
+        tipo: type,
+        categoria: category,
+        descripcion: caption,
+        origen: source,
+        ...stored,
+      },
     })
-    res.status(201).json(item)
+    res.status(201).json(toApiGalleryItem(item))
   } catch (error) {
     await deleteStoredImage(stored)
     throw error
@@ -214,8 +221,8 @@ async function reorder(req, res) {
     return
   }
 
-  const existingItems = await prisma.contentItem.findMany({
-    where: { type },
+  const existingItems = await prisma.imagen.findMany({
+    where: { tipo: type },
     select: { id: true },
   })
   const orderedIdSet = new Set(orderedIds)
@@ -229,18 +236,18 @@ async function reorder(req, res) {
 
   if (orderedIds.length) {
     await prisma.$transaction(
-      orderedIds.map((id, sortOrder) => prisma.contentItem.update({
+      orderedIds.map((id, orden) => prisma.imagen.update({
         where: { id },
-        data: { sortOrder },
+        data: { orden },
       })),
     )
   }
 
-  const items = await prisma.contentItem.findMany({
-    where: { type },
-    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  const items = await prisma.imagen.findMany({
+    where: { tipo: type },
+    orderBy: [{ orden: 'asc' }, { creadoEn: 'desc' }],
   })
-  res.json(items)
+  res.json(items.map(toApiGalleryItem))
 }
 
 async function update(req, res) {
@@ -270,13 +277,13 @@ async function update(req, res) {
     res.status(400).json({ error: 'La categoría no es válida.' })
     return
   }
-  const existing = await prisma.contentItem.findUnique({ where: { id } })
+  const existing = await prisma.imagen.findUnique({ where: { id } })
   if (!existing) {
     res.status(404).json({ error: 'No se encontró el contenido.' })
     return
   }
   if (category !== undefined && featuredCategories.has(category)) {
-    if (existing.type !== 'gallery') {
+    if (existing.tipo !== 'gallery') {
       res.status(400).json({ error: 'Solo las fotos de la galería pueden ocupar una ubicación destacada.' })
       return
     }
@@ -286,24 +293,24 @@ async function update(req, res) {
     }
   }
   const data = {}
-  if (caption !== undefined) data.caption = caption.trim()
-  if (source !== undefined) data.source = source.trim()
+  if (caption !== undefined) data.descripcion = caption.trim()
+  if (source !== undefined) data.origen = source.trim()
   if (visible !== undefined) data.visible = visible
-  if (sortOrder !== undefined) data.sortOrder = sortOrder
-  if (category !== undefined) data.category = category
-  if (visible === false && featuredCategories.has(existing.category) && category === undefined) {
-    data.category = 'general'
+  if (sortOrder !== undefined) data.orden = sortOrder
+  if (category !== undefined) data.categoria = category
+  if (visible === false && featuredCategories.has(existing.categoria) && category === undefined) {
+    data.categoria = 'general'
   }
   const item = category !== undefined && featuredCategories.has(category)
     ? await prisma.$transaction(async (transaction) => {
-      await transaction.contentItem.updateMany({
-        where: { type: 'gallery', category, id: { not: id } },
-        data: { category: 'general' },
+      await transaction.imagen.updateMany({
+        where: { tipo: 'gallery', categoria: category, id: { not: id } },
+        data: { categoria: 'general' },
       })
-      return transaction.contentItem.update({ where: { id }, data })
+      return transaction.imagen.update({ where: { id }, data })
     })
-    : await prisma.contentItem.update({ where: { id }, data })
-  res.json(item)
+    : await prisma.imagen.update({ where: { id }, data })
+  res.json(toApiGalleryItem(item))
 }
 
 async function remove(req, res) {
@@ -312,13 +319,13 @@ async function remove(req, res) {
     res.status(400).json({ error: 'El contenido solicitado no es válido.' })
     return
   }
-  const item = await prisma.contentItem.findUnique({ where: { id } })
+  const item = await prisma.imagen.findUnique({ where: { id } })
   if (!item) {
     res.status(404).json({ error: 'No se encontró el contenido.' })
     return
   }
   await deleteStoredImage(item)
-  await prisma.contentItem.delete({ where: { id } })
+  await prisma.imagen.delete({ where: { id } })
   res.status(204).end()
 }
 

@@ -25,8 +25,13 @@ jobs:
           npx prisma validate
           node --check server.js
           node --check src/config/app.js
+          node --check src/controllers/auth.controller.js
           node --check src/controllers/content.controller.js
+          node --check src/controllers/public.controller.js
+          node --check src/lib/apiSerializers.js
           node --check src/lib/supabaseStorage.js
+          node --check src/routes/admin.routes.js
+          node --check prisma/seed.js
       - name: Install and build web
         run: |
           npm ci --prefix frontend

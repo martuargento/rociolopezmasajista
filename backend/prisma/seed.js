@@ -6,55 +6,55 @@ const { PrismaClient } = require('@prisma/client')
 const prisma = new PrismaClient()
 
 async function seed() {
-  const username = process.env.ADMIN_USERNAME?.trim()
+  const usuario = process.env.ADMIN_USERNAME?.trim()
   const password = process.env.ADMIN_PASSWORD
 
-  if (username || password) {
-    if (!username || !password) {
+  if (usuario || password) {
+    if (!usuario || !password) {
       throw new Error('Para crear el admin definí ADMIN_USERNAME y ADMIN_PASSWORD juntos.')
     }
     if (password.length < 12) {
       throw new Error('ADMIN_PASSWORD debe tener al menos 12 caracteres.')
     }
 
-    const passwordHash = await bcrypt.hash(password, 12)
-    await prisma.adminUser.upsert({
-      where: { username },
-      update: { passwordHash },
-      create: { username, passwordHash },
+    const contrasenaHash = await bcrypt.hash(password, 12)
+    await prisma.administrador.upsert({
+      where: { usuario },
+      update: { contrasenaHash },
+      create: { usuario, contrasenaHash },
     })
-    console.log(`Cuenta administrativa inicializada para ${username}.`)
+    console.log(`Cuenta administrativa inicializada para ${usuario}.`)
   } else {
     console.log('No se creó la cuenta admin. Definí ADMIN_USERNAME y ADMIN_PASSWORD y repetí db:seed.')
   }
 
-  const services = [
+  const servicios = [
     {
       slug: 'pausa-alivio',
-      name: 'Pausa alivio',
-      durationMinutes: 30,
-      description: 'Descontracturante con piedras calientes',
-      sortOrder: 1,
+      nombre: 'Pausa alivio',
+      duracionMinutos: 30,
+      descripcion: 'Descontracturante con piedras calientes',
+      orden: 1,
     },
     {
       slug: 'ritual-profundo',
-      name: 'Ritual profundo',
-      durationMinutes: 60,
-      description: 'Masaje completo con piedras calientes',
-      sortOrder: 2,
+      nombre: 'Ritual profundo',
+      duracionMinutos: 60,
+      descripcion: 'Masaje completo con piedras calientes',
+      orden: 2,
     },
   ]
 
-  for (const service of services) {
-    await prisma.service.upsert({
-      where: { slug: service.slug },
+  for (const servicio of servicios) {
+    await prisma.servicio.upsert({
+      where: { slug: servicio.slug },
       update: {
-        name: service.name,
-        durationMinutes: service.durationMinutes,
-        description: service.description,
-        sortOrder: service.sortOrder,
+        nombre: servicio.nombre,
+        duracionMinutos: servicio.duracionMinutos,
+        descripcion: servicio.descripcion,
+        orden: servicio.orden,
       },
-      create: service,
+      create: servicio,
     })
   }
 }

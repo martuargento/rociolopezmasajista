@@ -4,6 +4,7 @@ const auth = require('../middleware/auth')
 const prisma = require('../lib/prisma')
 const content = require('../controllers/content.controller')
 const publicController = require('../controllers/public.controller')
+const { toApiAdministrator, toApiService } = require('../lib/apiSerializers')
 const { upload } = require('../middleware/upload')
 
 const router = express.Router()
@@ -11,30 +12,30 @@ const router = express.Router()
 router.use(auth)
 
 router.get('/me', asyncHandler(async (req, res) => {
-  const admin = await prisma.adminUser.findUnique({
+  const admin = await prisma.administrador.findUnique({
     where: { id: req.adminId },
-    select: { id: true, username: true },
+    select: { id: true, usuario: true },
   })
   if (!admin) {
     res.status(401).json({ error: 'La cuenta administrativa ya no está disponible.' })
     return
   }
-  res.json(admin)
+  res.json(toApiAdministrator(admin))
 }))
 
 router.get('/summary', asyncHandler(async (req, res) => {
   const [reviews, hiddenReviews, galleryItems, testimonials] = await Promise.all([
-    prisma.review.count(),
-    prisma.review.count({ where: { hidden: true } }),
-    prisma.contentItem.count({ where: { type: 'gallery' } }),
-    prisma.contentItem.count({ where: { type: 'testimonial' } }),
+    prisma.opinion.count(),
+    prisma.opinion.count({ where: { oculta: true } }),
+    prisma.imagen.count({ where: { tipo: 'gallery' } }),
+    prisma.imagen.count({ where: { tipo: 'testimonial' } }),
   ])
   res.json({ reviews, hiddenReviews, galleryItems, testimonials })
 }))
 
 router.get('/services', asyncHandler(async (req, res) => {
-  const services = await prisma.service.findMany({ orderBy: { sortOrder: 'asc' } })
-  res.json(services)
+  const services = await prisma.servicio.findMany({ orderBy: { orden: 'asc' } })
+  res.json(services.map(toApiService))
 }))
 router.patch('/services/:id', asyncHandler(publicController.updateService))
 

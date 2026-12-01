@@ -8,60 +8,67 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-model AdminUser {
-  id           Int      @id @default(autoincrement())
-  username     String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+model Administrador {
+  id             Int      @id @default(autoincrement())
+  usuario        String   @unique(map: "administradores_usuario_key")
+  contrasenaHash String   @map("contrasena_hash")
+  creadoEn       DateTime @default(now()) @map("creado_en")
+  actualizadoEn  DateTime @updatedAt @map("actualizado_en")
+
+  @@map("administradores")
 }
 
-model Service {
+model Servicio {
   id              Int      @id @default(autoincrement())
-  slug            String   @unique
-  name            String
-  durationMinutes Int
-  description     String
-  priceArs        Int      @default(0)
-  active          Boolean  @default(true)
-  sortOrder       Int      @default(0)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  slug            String   @unique(map: "servicios_slug_key")
+  nombre          String
+  duracionMinutos Int      @map("duracion_minutos")
+  descripcion     String
+  precioArs       Int      @default(0) @map("precio_ars")
+  activo          Boolean  @default(true)
+  orden           Int      @default(0)
+  creadoEn        DateTime @default(now()) @map("creado_en")
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en")
+
+  @@map("servicios")
 }
 
-model Review {
-  id          Int      @id @default(autoincrement())
-  displayName String   @default("")
-  rating      Int
-  comment     String
-  hidden      Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+model Opinion {
+  id            Int      @id @default(autoincrement())
+  nombreVisible String   @default("") @map("nombre_visible")
+  calificacion  Int
+  comentario    String
+  oculta        Boolean  @default(false)
+  creadoEn      DateTime @default(now()) @map("creado_en")
+  actualizadoEn DateTime @updatedAt @map("actualizado_en")
 
-  @@index([hidden, createdAt])
+  @@index([oculta, creadoEn], map: "opiniones_oculta_creado_en_idx")
+  @@map("opiniones")
 }
 
-model ContentItem {
-  id         Int      @id @default(autoincrement())
-  type       String
-  category   String   @default("general")
-  caption    String   @default("")
-  source     String   @default("")
-  imageUrl   String
-  storageKey String   @default("")
-  visible    Boolean  @default(true)
-  sortOrder  Int      @default(0)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+model Imagen {
+  id                  Int      @id @default(autoincrement())
+  tipo                String
+  categoria           String   @default("general")
+  descripcion         String   @default("")
+  origen              String   @default("")
+  urlImagen           String   @map("url_imagen")
+  claveAlmacenamiento String   @default("") @map("clave_almacenamiento")
+  visible             Boolean  @default(true)
+  orden               Int      @default(0)
+  creadoEn            DateTime @default(now()) @map("creado_en")
+  actualizadoEn       DateTime @updatedAt @map("actualizado_en")
 
-  @@index([type, visible, sortOrder])
+  @@index([tipo, visible, orden], map: "imagenes_tipo_visible_orden_idx")
+  @@map("imagenes")
 }
 
-model AnalyticsEvent {
-  id        Int      @id @default(autoincrement())
-  name      String
-  dayKey    String
-  createdAt DateTime @default(now())
+model Analitica {
+  id       Int      @id @default(autoincrement())
+  nombre   String
+  fecha    String
+  creadoEn DateTime @default(now()) @map("creado_en")
 
-  @@index([dayKey, name])
+  @@index([fecha, nombre], map: "analiticas_fecha_nombre_idx")
+  @@map("analiticas")
 }

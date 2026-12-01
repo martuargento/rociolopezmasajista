@@ -9,8 +9,8 @@ async function login(req, res) {
     return
   }
 
-  const admin = await prisma.adminUser.findUnique({ where: { username: username.trim() } })
-  const isValid = admin && await bcrypt.compare(password, admin.passwordHash)
+  const admin = await prisma.administrador.findUnique({ where: { usuario: username.trim() } })
+  const isValid = admin && await bcrypt.compare(password, admin.contrasenaHash)
   if (!isValid) {
     res.status(401).json({ error: 'Usuario o contraseña incorrectos.' })
     return
@@ -27,7 +27,7 @@ async function login(req, res) {
     secret,
     { subject: String(admin.id), expiresIn: '8h' },
   )
-  res.json({ token, username: admin.username, expiresIn: 28800 })
+  res.json({ token, username: admin.usuario, expiresIn: 28800 })
 }
 
 module.exports = { login }
