@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { apiRequest, trackEvent } from '../api'
 import { supabase } from '../auth'
 
+const reviewLoginReturnKey = 'rocio-review-login-return'
+
 function StarRating({ rating, label }) {
   return (
     <span aria-label={label || `${rating} de 5 estrellas`} className="review-stars">
@@ -52,6 +54,7 @@ function providerLabel(provider) {
 export default function Reviews() {
   const [reviews, setReviews] = useState([])
   const [session, setSession] = useState(null)
+  const [authReady, setAuthReady] = useState(!supabase)
   const [displayName, setDisplayName] = useState('')
   const [comment, setComment] = useState('')
   const [rating, setRating] = useState(5)
@@ -73,20 +76,41 @@ export default function Reviews() {
     if (!supabase) return undefined
 
     let active = true
+    function finishLoginReturn(nextSession) {
+      if (!nextSession || window.sessionStorage.getItem(reviewLoginReturnKey) !== '1') return
+      window.sessionStorage.removeItem(reviewLoginReturnKey)
+      window.history.replaceState(null, '', `${window.location.pathname}#opiniones`)
+      window.requestAnimationFrame(() => {
+        document.getElementById('opiniones')?.scrollIntoView({ behavior: 'smooth' })
+      })
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return
+      setSession(nextSession)
+      setAuthReady(true)
+      setAuthError('')
+      finishLoginReturn(nextSession)
+    })
+
     supabase.auth.getSession()
       .then(({ data, error: sessionError }) => {
         if (!active) return
-        if (sessionError) setAuthError(sessionError.message)
+        if (sessionError) {
+          setAuthError(sessionError.message)
+          setAuthReady(true)
+          return
+        }
         setSession(data.session)
+        setAuthReady(true)
+        finishLoginReturn(data.session)
       })
       .catch((sessionError) => {
-        if (active) setAuthError(sessionError.message)
+        if (!active) return
+        setAuthError(sessionError.message)
+        setAuthReady(true)
       })
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-      setAuthError('')
-    })
     return () => {
       active = false
       subscription.unsubscribe()
@@ -101,13 +125,15 @@ export default function Reviews() {
     setAuthError('')
     setAuthPending(true)
     try {
-      const redirectTo = `${window.location.origin}${window.location.pathname}#opiniones`
+      window.sessionStorage.setItem(reviewLoginReturnKey, '1')
+      const redirectTo = `${window.location.origin}${window.location.pathname}`
       const { error: signInError } = await supabase.auth.signInWithOAuth({
         provider,
         options: { redirectTo },
       })
       if (signInError) throw signInError
     } catch (signInError) {
+      window.sessionStorage.removeItem(reviewLoginReturnKey)
       setAuthError(signInError.message)
       setAuthPending(false)
     }
@@ -162,7 +188,9 @@ export default function Reviews() {
       <div className="review-layout">
         <form className="review-form" onSubmit={submitReview}>
           <h3>Dejá tu opinión</h3>
-          {session ? (
+          {!authReady ? (
+            <p aria-live="polite" className="review-auth-loading">Comprobando tu sesión…</p>
+          ) : session ? (
             <div className="review-signed-in">
               <ReviewAvatar {...signedInProfile} />
               <div>
@@ -203,7 +231,7 @@ export default function Reviews() {
               ))}
             </div>
           </fieldset>
-          {!session && <label>
+          {authReady && !session && <label>
             Tu nombre <span className="optional">(opcional)</span>
             <input maxLength="80" onChange={(event) => setDisplayName(event.target.value)} placeholder="Podés dejarlo en blanco" value={displayName} />
           </label>}
@@ -213,7 +241,7 @@ export default function Reviews() {
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-success" role="status">{notice}</p>}
-          <button className="button button-primary" disabled={sending} type="submit">
+          <button className="button button-primary" disabled={sending || !authReady} type="submit">
             {sending ? 'Enviando…' : 'Publicar opinión'} <span aria-hidden="true">↗</span>
           </button>
           <small>Tu comentario será público. Si iniciás sesión, también se mostrarán tu nombre y foto; tu correo no se publica. Rocío puede ocultar contenido inapropiado.</small>
