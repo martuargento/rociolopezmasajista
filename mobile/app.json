@@ -3,13 +3,37 @@
     "name": "Rocío López Masajes",
     "slug": "rocio-lopez-masajes",
     "version": "1.0.0",
+    "scheme": "rocio-masajes",
+    "icon": "./assets/app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
-      "package": "com.rociolopez.masajes"
+      "package": "com.rociolopez.masajes",
+      "versionCode": 7,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#efe6d6"
+      }
     },
     "plugins": [
-      "@react-native-community/datetimepicker"
-    ]
+      "@react-native-community/datetimepicker",
+      "expo-font",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#efe6d6",
+          "image": "./assets/logo.png",
+          "imageWidth": 150,
+          "resizeMode": "contain"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "fadcac39-5805-4fb9-be95-3f9f3c83b07f"
+      }
+    },
+    "owner": "alebourg"
   }
 }

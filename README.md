@@ -123,6 +123,18 @@ npm start
 Escaneá el QR con Expo Go. La app obtiene los precios, fotos y opiniones de la
 misma API que la web.
 
+Para generar un APK de prueba, iniciá sesión con tu cuenta de Expo y ejecutá
+desde `mobile`:
+
+```powershell
+npx eas-cli build --platform android --profile preview
+```
+
+El perfil `preview` genera un APK instalable configurado para la API de
+producción. Para Google Play, el perfil `production` genera un Android App
+Bundle (AAB). La app y la web comparten servicios, precios, fotos y opiniones;
+la administración de precios e imágenes se realiza desde el panel web.
+
 ## Publicar la API en Vercel
 
 1. Importá el repositorio en Vercel y elegí `backend` como **Root Directory**.
@@ -151,7 +163,19 @@ de hasta 4 MB. Las fotos se optimizan y se guardan en el bucket público
    a la web.
 
 La app Android usa esa misma API: antes de compilar el lanzamiento, configurá
-`EXPO_PUBLIC_API_URL` en `mobile/.env` con la URL base de Vercel.
+`EXPO_PUBLIC_API_URL` en `mobile/.env` con la URL base de Vercel. Para el acceso
+social, configurá también `EXPO_PUBLIC_SUPABASE_URL` y
+`EXPO_PUBLIC_SUPABASE_ANON_KEY` (la clave pública/anon, nunca la service role).
+En EAS, agregá esas dos variables al entorno `preview` y `production`.
+
+Google y Facebook se autentican mediante Supabase Auth. Habilitá ambos
+proveedores en **Authentication → Sign In / Providers** e ingresá allí sus
+credenciales OAuth; no las guardes en el repositorio ni en la app. En
+**Authentication → URL Configuration**, permití el callback
+`rocio-masajes://auth/callback`. En las consolas de Google y Meta, configurá
+como URI de redirección OAuth de Supabase:
+`https://<PROJECT_REF>.supabase.co/auth/v1/callback`. La app conserva la sesión
+en el dispositivo; al volver, muestra la cuenta activa y permite cerrar sesión.
 
 Cuando compres el dominio en Cloudflare, agregalo primero como dominio
 personalizado en Netlify y seguí las instrucciones de DNS de Netlify en
@@ -163,7 +187,9 @@ Vercel.
 Antes de publicar capturas antiguas, obtené permiso y ocultá nombres, teléfonos,
 fotos de perfil u otros datos personales. Publicá imágenes de clientes solo con
 su autorización. No se suben las fotos ni la base local a GitHub. Revisá las
-imágenes antes de volver a cargarlas a Supabase Storage. No se conectó todavía
-inicio de sesión social; las opiniones pueden dejarse sin cuenta.
+imágenes antes de volver a cargarlas a Supabase Storage. La app incluye acceso
+social con Google y Facebook una vez configurados los proveedores de Supabase;
+la sesión se conserva en el dispositivo y las opiniones siguen pudiéndose
+publicar sin cuenta.
 Para Google Play todavía hacen falta la política de privacidad, las
 declaraciones de datos y los recursos de publicación.

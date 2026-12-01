@@ -163,11 +163,7 @@ function App() {
     <>
       <header className="site-header">
         <a aria-label="Rocío López Masajes, inicio" className="brand" href="#inicio">
-          <span className="brand-mark">R</span>
-          <span className="brand-copy">
-            <strong>Rocío López</strong>
-            <small>MASAJES & BIENESTAR</small>
-          </span>
+          <img alt="" className="brand-logo" src="/logo.png" />
         </a>
         <button
           aria-expanded={menuOpen}
@@ -179,7 +175,7 @@ function App() {
           {menuOpen ? '×' : '☰'}
         </button>
         <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
-          <a href="#experiencia" onClick={() => setMenuOpen(false)}>La experiencia</a>
+          <a href="#testimonios" onClick={() => setMenuOpen(false)}>La experiencia</a>
           <a href="#masajes" onClick={() => setMenuOpen(false)}>Masajes</a>
           <a href="#galeria" onClick={() => setMenuOpen(false)}>Fotos</a>
           <a href="#espacio" onClick={() => setMenuOpen(false)}>El espacio</a>
@@ -202,7 +198,7 @@ function App() {
               <button className="button button-primary" onClick={() => openBooking()} type="button">
                 Encontrá tu momento <span aria-hidden="true">↗</span>
               </button>
-              <a className="text-link" href="#experiencia">Conocé la experiencia <span aria-hidden="true">↓</span></a>
+              <a className="text-link" href="#testimonios">Conocé la experiencia <span aria-hidden="true">↓</span></a>
             </div>
             <div className="hero-note">
               <span className="note-line" />
@@ -342,7 +338,7 @@ function App() {
           <ContentGallery type="gallery" />
         </section>
 
-        <section className="legacy-section">
+        <section className="legacy-section" id="testimonios">
           <div className="section-wrap legacy-inner">
             <span className="legacy-flower" aria-hidden="true">✳</span>
             <div className="section-label"><span>05</span> PALABRAS QUE ACOMPAÑAN</div>
@@ -371,8 +367,7 @@ function App() {
 
       <footer className="site-footer">
         <a aria-label="Rocío López, inicio" className="brand footer-brand" href="#inicio">
-          <span className="brand-mark">R</span>
-          <span className="brand-copy"><strong>Rocío López</strong><small>MASAJES & BIENESTAR</small></span>
+          <img alt="" className="brand-logo" src="/logo.png" />
         </a>
         <span className="footer-address">Felipe Lavallol 375 · Grand Bourg</span>
         <a className="footer-whatsapp" href={whatsappLink('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">

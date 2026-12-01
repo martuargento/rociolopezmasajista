@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Animated,
+  FlatList,
   Image,
   Linking,
   Modal,
@@ -13,9 +15,22 @@ import {
 } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
+import * as ExpoLinking from 'expo-linking'
+import * as WebBrowser from 'expo-web-browser'
+import { GestureHandlerRootView, PinchGestureHandler, State } from 'react-native-gesture-handler'
+import { WebView } from 'react-native-webview'
+import { isAuthConfigured, supabase } from './src/auth'
 import { apiImageUrl, apiRequest, trackEvent } from './src/api'
 
+WebBrowser.maybeCompleteAuthSession()
+
 const whatsappNumber = '5491166571262'
+const adminUrl = 'https://rociolopezmasajista.netlify.app/admin'
+const authRedirectScheme = 'rocio-masajes'
+const timeOptions = Array.from({ length: 29 }, (_, index) => {
+  const minutes = 7 * 60 + index * 30
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+})
 const categoryLabels = {
   cabinet: 'El gabinete',
   massage: 'Una sesión',
@@ -23,10 +38,18 @@ const categoryLabels = {
   general: 'Rocío López Masajes',
 }
 
+function getAuthDisplayName(user) {
+  return user.user_metadata?.full_name
+    || user.user_metadata?.name
+    || user.email
+    || 'Usuario'
+}
+
 export default function App() {
   const [services, setServices] = useState([])
   const [selected, setSelected] = useState(null)
   const [servicesError, setServicesError] = useState('')
+  const [featuredHero, setFeaturedHero] = useState(null)
   const [gallery, setGallery] = useState([])
   const [testimonials, setTestimonials] = useState([])
   const [imageViewer, setImageViewer] = useState(null)
@@ -41,6 +64,53 @@ export default function App() {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewMessage, setReviewMessage] = useState('')
   const [reviewSending, setReviewSending] = useState(false)
+  const [authUser, setAuthUser] = useState(null)
+  const [authMessage, setAuthMessage] = useState('')
+  const [authLoading, setAuthLoading] = useState(false)
+  const [authReady, setAuthReady] = useState(!supabase)
+  const [guestAccess, setGuestAccess] = useState(false)
+  const imageSwipeStart = useRef(null)
+  const imageTouchGesture = useRef({ pinching: false })
+  const zoomLevel = useRef(1)
+  const baseZoom = useRef(new Animated.Value(1)).current
+  const pinchZoom = useRef(new Animated.Value(1)).current
+  const imageScale = useMemo(() => Animated.multiply(baseZoom, pinchZoom), [baseZoom, pinchZoom])
+  const [timePickerVisible, setTimePickerVisible] = useState(false)
+  const [adminPanelVisible, setAdminPanelVisible] = useState(false)
+
+  useEffect(() => {
+    if (!supabase) return undefined
+
+    let active = true
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error) {
+          setAuthMessage(error.message)
+          setAuthReady(true)
+          return
+        }
+        setAuthUser(data.session?.user || null)
+        setAuthReady(true)
+      })
+      .catch((error) => {
+        if (!active) return
+        setAuthMessage(error.message)
+        setAuthReady(true)
+      })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthUser(session?.user || null)
+      setAuthReady(true)
+      if (session?.user) setGuestAccess(false)
+      setAuthMessage('')
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -51,6 +121,11 @@ export default function App() {
         setSelected(items[0] || null)
       })
       .catch((error) => { if (active) setServicesError(error.message) })
+    apiRequest('/api/content/featured')
+      .then((items) => {
+        if (active) setFeaturedHero(items.find((item) => item.category === 'featured-hero') || null)
+      })
+      .catch((error) => { if (active) setContentError(error.message) })
     apiRequest('/api/reviews')
       .then((items) => { if (active) setReviews(items) })
       .catch((error) => { if (active) setContentError(error.message) })
@@ -63,6 +138,14 @@ export default function App() {
     void trackEvent('page_view')
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    zoomLevel.current = 1
+    baseZoom.setValue(1)
+    pinchZoom.setValue(1)
+    imageTouchGesture.current.pinching = false
+    imageSwipeStart.current = null
+  }, [baseZoom, pinchZoom, imageViewer?.index])
 
   function moveImageViewer(direction) {
     setImageViewer((current) => {
@@ -86,14 +169,111 @@ export default function App() {
   }
 
   function chooseTime() {
-    DateTimePickerAndroid.open({
-      value: time || new Date(),
-      mode: 'time',
-      is24Hour: true,
-      onChange(event, value) {
-        if (event.type === 'set' && value) setTime(value)
-      },
-    })
+    setTimePickerVisible(true)
+  }
+
+  function selectTime(value) {
+    const [hours, minutes] = value.split(':').map(Number)
+    const selectedTime = new Date(date || new Date())
+    selectedTime.setHours(hours, minutes, 0, 0)
+    setTime(selectedTime)
+    setTimePickerVisible(false)
+  }
+
+  async function signInWithProvider(provider) {
+    if (!supabase || !isAuthConfigured) {
+      setAuthMessage('Falta configurar Supabase Auth y las credenciales públicas de la app para activar el inicio de sesión.')
+      return
+    }
+
+    setAuthLoading(true)
+    setAuthMessage('')
+    try {
+      const redirectTo = ExpoLinking.createURL('auth/callback', { scheme: authRedirectScheme })
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo, skipBrowserRedirect: true },
+      })
+      if (error) throw error
+      if (!data.url) throw new Error('No se pudo iniciar el acceso con ese proveedor.')
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo)
+      if (result.type === 'cancel' || result.type === 'dismiss') {
+        setAuthMessage('Inicio de sesión cancelado.')
+        return
+      }
+      if (result.type !== 'success') {
+        throw new Error('No se pudo volver a la app después de iniciar sesión.')
+      }
+
+      const callback = ExpoLinking.parse(result.url)
+      const callbackParams = callback.queryParams || {}
+      const providerError = callbackParams.error_description || callbackParams.error
+      if (typeof providerError === 'string' && providerError) throw new Error(providerError)
+
+      const codeValue = callbackParams.code
+      const code = Array.isArray(codeValue) ? codeValue[0] : codeValue
+      if (typeof code !== 'string' || !code) {
+        throw new Error('El proveedor no devolvió un código de acceso válido.')
+      }
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
+      if (exchangeError) throw exchangeError
+    } catch (error) {
+      setAuthMessage(error.message || 'No se pudo iniciar sesión. Intentá nuevamente.')
+    } finally {
+      setAuthLoading(false)
+    }
+  }
+
+  async function signOut() {
+    if (!supabase) return
+    setAuthMessage('')
+    const { error } = await supabase.auth.signOut()
+    if (error) setAuthMessage(error.message)
+  }
+
+  function handlePinchStateChange(event) {
+    const { oldState, scale, state } = event.nativeEvent
+    if (state === State.ACTIVE) {
+      imageTouchGesture.current.pinching = true
+      imageSwipeStart.current = null
+    }
+    if (oldState === State.ACTIVE) {
+      zoomLevel.current = Math.min(4, Math.max(1, zoomLevel.current * scale))
+      baseZoom.setValue(zoomLevel.current)
+      pinchZoom.setValue(1)
+      imageTouchGesture.current.pinching = false
+    }
+  }
+
+  function handleImageTouchStart(event) {
+    if (event.nativeEvent.touches?.length > 1 || imageTouchGesture.current.pinching || zoomLevel.current > 1) {
+      imageTouchGesture.current.pinching = true
+      imageSwipeStart.current = null
+      return
+    }
+    imageSwipeStart.current = {
+      x: event.nativeEvent.pageX,
+      y: event.nativeEvent.pageY,
+    }
+  }
+
+  function handleImageTouchEnd(event) {
+    const touches = event.nativeEvent.touches || []
+    if (imageTouchGesture.current.pinching || zoomLevel.current > 1) {
+      if (touches.length === 0 && zoomLevel.current <= 1) imageTouchGesture.current.pinching = false
+      imageSwipeStart.current = null
+      return
+    }
+
+    const start = imageSwipeStart.current
+    imageSwipeStart.current = null
+    if (!start || imageViewer?.items.length < 2) return
+
+    const deltaX = event.nativeEvent.pageX - start.x
+    const deltaY = event.nativeEvent.pageY - start.y
+    if (Math.abs(deltaX) < 50 || Math.abs(deltaX) <= Math.abs(deltaY)) return
+    moveImageViewer(deltaX < 0 ? 1 : -1)
   }
 
   async function sendRequest() {
@@ -122,11 +302,6 @@ export default function App() {
     ].filter(Boolean)
     const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`
     try {
-      const supported = await Linking.canOpenURL(url)
-      if (!supported) {
-        setMessage('No se pudo abrir WhatsApp en este dispositivo.')
-        return
-      }
       setMessage('')
       await Linking.openURL(url)
       void trackEvent('booking_click')
@@ -146,7 +321,11 @@ export default function App() {
     try {
       const review = await apiRequest('/api/reviews', {
         method: 'POST',
-        body: { displayName: reviewName, comment: cleanComment, rating: reviewRating },
+        body: {
+          displayName: authUser ? getAuthDisplayName(authUser) : reviewName,
+          comment: cleanComment,
+          rating: reviewRating,
+        },
       })
       setReviews((current) => [review, ...current])
       setReviewName('')
@@ -162,18 +341,90 @@ export default function App() {
   }
 
   const activeImage = imageViewer?.items[imageViewer.index] || null
+  const authDisplayName = authUser ? getAuthDisplayName(authUser) : ''
+  const showAuthGate = !authUser && !guestAccess
+  const selectedTimeLabel = time
+    ? `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`
+    : null
 
   return (
+    <GestureHandlerRootView style={styles.gestureRoot}>
     <SafeAreaView style={styles.safe}>
       <StatusBar style={imageViewer ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.logo}><Text style={styles.logoText}>R</Text></View>
-          <View>
-            <Text style={styles.brand}>Rocío López</Text>
-            <Text style={styles.brandCaption}>MASAJES & BIENESTAR</Text>
+      <ScrollView contentContainerStyle={showAuthGate ? styles.authGateScroll : styles.content}>
+        {showAuthGate ? (
+          <View style={styles.authGate}>
+            <View style={styles.authGateBrand}>
+              <View accessibilityLabel="Rocío López" style={styles.logo}>
+                <Text style={styles.logoText}>R</Text>
+              </View>
+              <Text style={styles.authGateKicker}>MASAJES & BIENESTAR</Text>
+            </View>
+            <Text style={styles.authGateTitle}>Un espacio para volver a vos.</Text>
+            <Text style={styles.authGateDescription}>
+              Iniciá sesión para compartir tu experiencia o continuá sin registrarte.
+            </Text>
+            {!authReady ? (
+              <Text style={styles.authFootnote}>Preparando tu espacio…</Text>
+            ) : (
+              <>
+                <View style={styles.authButtons}>
+                  <Pressable
+                    accessibilityLabel="Continuar con Google"
+                    accessibilityRole="button"
+                    disabled={authLoading}
+                    onPress={() => signInWithProvider('google')}
+                    style={[styles.authButton, authLoading && styles.buttonDisabled]}
+                  >
+                    <Text style={styles.googleMark}>G</Text>
+                    <Text style={styles.authButtonText}>{authLoading ? 'Conectando…' : 'Continuar con Google'}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel="Continuar con Facebook"
+                    accessibilityRole="button"
+                    disabled={authLoading}
+                    onPress={() => signInWithProvider('facebook')}
+                    style={[styles.authButton, authLoading && styles.buttonDisabled]}
+                  >
+                    <Text style={styles.facebookMark}>f</Text>
+                    <Text style={styles.authButtonText}>{authLoading ? 'Conectando…' : 'Continuar con Facebook'}</Text>
+                  </Pressable>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setGuestAccess(true)
+                    setAuthMessage('')
+                  }}
+                  style={styles.authGuestButton}
+                >
+                  <Text style={styles.authGuestButtonText}>Continuar sin iniciar sesión</Text>
+                </Pressable>
+              </>
+            )}
+            {!!authMessage && <Text accessibilityRole="alert" style={styles.error}>{authMessage}</Text>}
           </View>
-        </View>
+        ) : (
+          <>
+            <View style={styles.header}>
+              <View style={styles.brandLockup}>
+                <View accessibilityLabel="Rocío López" style={styles.logo}>
+                  <Text style={styles.logoText}>R</Text>
+                </View>
+                <View>
+                  <Text style={styles.brand}>Rocío López</Text>
+                  <Text style={styles.brandCaption}>MASAJES & BIENESTAR</Text>
+                </View>
+              </View>
+              <Pressable
+                accessibilityLabel="Abrir administración"
+                accessibilityRole="button"
+                onPress={() => setAdminPanelVisible(true)}
+                style={styles.adminEntry}
+              >
+                <Text style={styles.adminEntryText}>Admin</Text>
+              </Pressable>
+            </View>
 
         <View style={styles.hero}>
           <Text style={styles.kicker}>GRAND BOURG · BUENOS AIRES</Text>
@@ -181,12 +432,21 @@ export default function App() {
           <Text style={styles.description}>
             Aflojá las tensiones, bajá el ritmo y regalate un momento de cuidado.
           </Text>
-          <View style={styles.heroArt}>
-            <View style={styles.sun} />
-            <View style={styles.stoneBack} />
-            <View style={styles.stoneFront} />
-            <Text style={styles.artLabel}>RESPIRÁ · SOLTÁ · DESCANSÁ</Text>
-          </View>
+          {featuredHero ? (
+            <Image
+              accessibilityLabel={featuredHero.caption || 'Foto principal de Rocío López Masajes'}
+              resizeMode="cover"
+              source={{ uri: apiImageUrl(featuredHero.imageUrl) }}
+              style={[styles.heroArt, styles.heroArtPhoto]}
+            />
+          ) : (
+            <View style={styles.heroArt}>
+              <View style={styles.sun} />
+              <View style={styles.stoneBack} />
+              <View style={styles.stoneFront} />
+              <Text style={styles.artLabel}>RESPIRÁ · SOLTÁ · DESCANSÁ</Text>
+            </View>
+          )}
         </View>
 
         <View style={styles.section}>
@@ -259,8 +519,18 @@ export default function App() {
           <Text style={styles.sectionTitle}>Un poquito <Text style={styles.italic}>de este lugar.</Text></Text>
           {!!contentError && <Text accessibilityRole="alert" style={styles.error}>{contentError}</Text>}
           {gallery.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.contentStrip}>
-              {gallery.map((item, index) => (
+            <FlatList
+              data={gallery}
+              horizontal
+              initialNumToRender={3}
+              keyExtractor={(item) => String(item.id)}
+              maxToRenderPerBatch={3}
+              nestedScrollEnabled
+              removeClippedSubviews
+              showsHorizontalScrollIndicator={false}
+              style={styles.contentStrip}
+              windowSize={3}
+              renderItem={({ item, index }) => (
                 <View key={item.id} style={styles.contentCard}>
                   <Pressable
                     accessibilityHint="Abre la foto en pantalla completa"
@@ -273,8 +543,8 @@ export default function App() {
                   {!!item.caption && <Text style={styles.contentCaption}>{item.caption}</Text>}
                   <Text style={styles.contentSource}>{categoryLabels[item.category] || categoryLabels.general}</Text>
                 </View>
-              ))}
-            </ScrollView>
+              )}
+            />
           ) : !contentError && <Text style={styles.priceNote}>Las fotos del gabinete, las sesiones y la formación aparecerán acá.</Text>}
         </View>
 
@@ -282,8 +552,18 @@ export default function App() {
           <Text style={styles.sectionKicker}>PALABRAS QUE ACOMPAÑAN</Text>
           <Text style={styles.sectionTitle}>Experiencias de quienes <Text style={styles.italic}>ya pasaron.</Text></Text>
           {testimonials.length > 0 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.contentStrip}>
-              {testimonials.map((item, index) => (
+            <FlatList
+              data={testimonials}
+              horizontal
+              initialNumToRender={3}
+              keyExtractor={(item) => String(item.id)}
+              maxToRenderPerBatch={3}
+              nestedScrollEnabled
+              removeClippedSubviews
+              showsHorizontalScrollIndicator={false}
+              style={styles.contentStrip}
+              windowSize={3}
+              renderItem={({ item, index }) => (
                 <View key={item.id} style={styles.contentCard}>
                   <Pressable
                     accessibilityHint="Abre la imagen en pantalla completa"
@@ -296,8 +576,8 @@ export default function App() {
                   {!!item.caption && <Text style={styles.contentCaption}>{item.caption}</Text>}
                   {!!item.source && <Text style={styles.contentSource}>Mensaje compartido por {item.source}</Text>}
                 </View>
-              ))}
-            </ScrollView>
+              )}
+            />
           ) : !contentError && <Text style={styles.priceNote}>Los mensajes antiguos se mostrarán acá, separados de las opiniones con estrellas.</Text>}
         </View>
 
@@ -318,8 +598,16 @@ export default function App() {
               </Pressable>
             ))}
           </View>
-          <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
-          <TextInput autoComplete="name" onChangeText={setReviewName} placeholder="Podés dejarlo en blanco" placeholderTextColor="#8a8e84" style={styles.input} value={reviewName} />
+          <Text style={styles.fieldLabel}>{authUser ? 'Tu cuenta' : 'Tu nombre (opcional)'}</Text>
+          <TextInput
+            autoComplete="name"
+            editable={!authUser}
+            onChangeText={setReviewName}
+            placeholder="Podés dejarlo en blanco"
+            placeholderTextColor="#8a8e84"
+            style={styles.input}
+            value={authUser ? authDisplayName : reviewName}
+          />
           <Text style={styles.fieldLabel}>Tu comentario</Text>
           <TextInput maxLength={1200} multiline onChangeText={setReviewComment} placeholder="Contanos tu experiencia" placeholderTextColor="#8a8e84" style={[styles.input, styles.reviewInput]} value={reviewComment} />
           {!!reviewMessage && <Text accessibilityRole="alert" style={styles.error}>{reviewMessage}</Text>}
@@ -346,13 +634,90 @@ export default function App() {
         </View>
         <Text style={styles.footer}>© Rocío López · Masajes & Bienestar</Text>
         <Text style={styles.privacyNote}>Medimos actividad con conteos agregados, sin guardar IP ni identificar visitantes.</Text>
+        {!!authMessage && <Text accessibilityRole="alert" style={styles.error}>{authMessage}</Text>}
+        <Pressable
+          accessibilityRole="button"
+          disabled={authLoading}
+          onPress={authUser ? signOut : () => setGuestAccess(false)}
+          style={styles.accountAction}
+        >
+          <Text style={styles.accountActionText}>{authUser ? 'Cerrar sesión' : 'Iniciar sesión'}</Text>
+        </Pressable>
+          </>
+        )}
       </ScrollView>
+      <Modal
+        animationType="slide"
+        onRequestClose={() => setAdminPanelVisible(false)}
+        visible={adminPanelVisible}
+      >
+        <SafeAreaView style={styles.adminPanel}>
+          <View style={styles.adminPanelHeader}>
+            <Text style={styles.adminPanelTitle}>Administración</Text>
+            <Pressable
+              accessibilityLabel="Cerrar administración"
+              accessibilityRole="button"
+              onPress={() => setAdminPanelVisible(false)}
+              style={styles.adminPanelClose}
+            >
+              <Text style={styles.adminPanelCloseText}>Cerrar</Text>
+            </Pressable>
+          </View>
+          <WebView
+            domStorageEnabled
+            javaScriptEnabled
+            source={{ uri: adminUrl }}
+            style={styles.adminWebView}
+          />
+        </SafeAreaView>
+      </Modal>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setTimePickerVisible(false)}
+        transparent
+        visible={timePickerVisible}
+      >
+        <View style={styles.timePickerBackdrop}>
+          <View style={styles.timePickerCard}>
+            <Text style={styles.timePickerTitle}>Elegí un horario</Text>
+            <Text style={styles.timePickerNote}>Disponible de 07:00 a 21:00, cada 30 minutos.</Text>
+            <FlatList
+              columnWrapperStyle={styles.timePickerRow}
+              data={timeOptions}
+              keyExtractor={(item) => item}
+              numColumns={3}
+              style={styles.timePickerList}
+              renderItem={({ item }) => {
+                const active = selectedTimeLabel === item
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    onPress={() => selectTime(item)}
+                    style={[styles.timeOption, active && styles.timeOptionActive]}
+                  >
+                    <Text style={[styles.timeOptionText, active && styles.timeOptionTextActive]}>{item}</Text>
+                  </Pressable>
+                )
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setTimePickerVisible(false)}
+              style={styles.timePickerCancel}
+            >
+              <Text style={styles.timePickerCancelText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       <Modal
         animationType="fade"
         onRequestClose={() => setImageViewer(null)}
         statusBarTranslucent
         visible={Boolean(activeImage)}
       >
+        <GestureHandlerRootView style={styles.gestureRoot}>
         <View accessibilityViewIsModal style={styles.imageViewer}>
           <Pressable
             accessibilityLabel="Volver a la página"
@@ -384,12 +749,25 @@ export default function App() {
           )}
           {activeImage && (
             <>
-              <Image
-                accessibilityLabel={activeImage.caption || 'Imagen ampliada'}
-                resizeMode="contain"
-                source={{ uri: apiImageUrl(activeImage.imageUrl) }}
-                style={styles.imageViewerImage}
-              />
+              <PinchGestureHandler
+                onGestureEvent={Animated.event(
+                  [{ nativeEvent: { scale: pinchZoom } }],
+                  { useNativeDriver: true },
+                )}
+                onHandlerStateChange={handlePinchStateChange}
+              >
+                <Animated.View style={styles.imageViewerImageStage}>
+                  <Animated.Image
+                    accessibilityLabel={activeImage.caption || 'Imagen ampliada'}
+                    accessibilityHint="Pellizca para ampliar y desliza horizontalmente para cambiar de foto"
+                    onTouchStart={handleImageTouchStart}
+                    onTouchEnd={handleImageTouchEnd}
+                    resizeMode="contain"
+                    source={{ uri: apiImageUrl(activeImage.imageUrl) }}
+                    style={[styles.imageViewerImage, { transform: [{ scale: imageScale }] }]}
+                  />
+                </Animated.View>
+              </PinchGestureHandler>
               <View style={styles.imageViewerDetails}>
                 {!!activeImage.caption && <Text style={styles.imageViewerCaption}>{activeImage.caption}</Text>}
                 {!!activeImage.source && <Text style={styles.imageViewerCaption}>Mensaje compartido por {activeImage.source}</Text>}
@@ -398,25 +776,48 @@ export default function App() {
             </>
           )}
         </View>
+        </GestureHandlerRootView>
       </Modal>
     </SafeAreaView>
+    </GestureHandlerRootView>
   )
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: { flex: 1 },
   safe: { flex: 1, backgroundColor: '#f6f3eb' },
   content: { paddingBottom: 30 },
-  header: { minHeight: 76, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 22, gap: 11, borderBottomWidth: 1, borderBottomColor: '#e3e1d7' },
+  authGateScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
+  authGate: { marginHorizontal: 22, padding: 24, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e1e2d7' },
+  authGateBrand: { alignItems: 'center', marginBottom: 21 },
   logo: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: '#496552', alignItems: 'center', justifyContent: 'center' },
   logoText: { color: '#496552', fontSize: 23, fontFamily: 'serif' },
+  authGateKicker: { color: '#72796f', fontSize: 8, letterSpacing: 1.6, marginTop: 9 },
+  authGateTitle: { color: '#23332d', fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
+  authGateDescription: { color: '#6b756d', fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
+  authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: '#496552' },
+  authGuestButtonText: { color: '#fff', fontSize: 11, fontWeight: '600' },
+  header: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: '#e3e1d7' },
+  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   brand: { color: '#23332d', fontSize: 16, fontFamily: 'serif' },
   brandCaption: { color: '#72796f', fontSize: 8, letterSpacing: 1.6, marginTop: 3 },
+  adminEntry: { paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: '#cbd2c8' },
+  adminEntryText: { color: '#496552', fontSize: 10, fontWeight: '600' },
+  authButtons: { gap: 8, marginTop: 12 },
+  authButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6' },
+  authButtonText: { color: '#34443a', fontSize: 11, fontWeight: '600' },
+  googleMark: { color: '#4285f4', fontSize: 17, fontWeight: '700' },
+  facebookMark: { color: '#1877f2', fontSize: 19, fontWeight: '700' },
+  authFootnote: { color: '#858a80', fontSize: 10, lineHeight: 15, marginTop: 14, textAlign: 'center' },
+  accountAction: { alignSelf: 'center', padding: 10, marginTop: 7 },
+  accountActionText: { color: '#72796f', fontSize: 10, textDecorationLine: 'underline' },
   hero: { paddingHorizontal: 24, paddingTop: 45 },
   kicker: { color: '#496552', fontSize: 9, letterSpacing: 1.6, fontWeight: '600' },
   title: { color: '#23332d', fontSize: 48, lineHeight: 50, fontFamily: 'serif', marginTop: 22 },
   italic: { color: '#496552', fontStyle: 'italic' },
   description: { color: '#6b756d', fontSize: 13, lineHeight: 21, marginTop: 15, maxWidth: 350 },
   heroArt: { height: 260, marginTop: 26, backgroundColor: '#e4e3d4', overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 },
+  heroArtPhoto: { paddingBottom: 0, borderTopLeftRadius: 130, borderTopRightRadius: 130 },
   sun: { width: 118, height: 118, borderRadius: 59, backgroundColor: '#d7a47c', position: 'absolute', top: 35 },
   stoneBack: { width: 165, height: 54, borderRadius: 80, backgroundColor: '#c4c0ac', position: 'absolute', bottom: 76, transform: [{ rotate: '-5deg' }] },
   stoneFront: { width: 220, height: 68, borderRadius: 100, backgroundColor: '#a9a995', position: 'absolute', bottom: 28, transform: [{ rotate: '4deg' }] },
@@ -438,6 +839,18 @@ const styles = StyleSheet.create({
   pickerValue: { color: '#23332d', fontSize: 12 },
   pickerPlaceholder: { color: '#8a8e84', fontSize: 12 },
   pickerIcon: { color: '#496552', fontSize: 16 },
+  timePickerBackdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: 'rgba(20, 28, 23, 0.48)' },
+  timePickerCard: { maxHeight: '85%', padding: 19, backgroundColor: '#f6f3eb' },
+  timePickerTitle: { color: '#23332d', fontSize: 22, fontFamily: 'serif' },
+  timePickerNote: { color: '#72796f', fontSize: 10, marginTop: 6 },
+  timePickerList: { maxHeight: 330, marginTop: 15 },
+  timePickerRow: { justifyContent: 'space-between' },
+  timeOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6' },
+  timeOptionActive: { borderColor: '#496552', backgroundColor: '#496552' },
+  timeOptionText: { color: '#23332d', fontSize: 12 },
+  timeOptionTextActive: { color: '#fff' },
+  timePickerCancel: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  timePickerCancelText: { color: '#496552', fontSize: 12, fontWeight: '600' },
   button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#496552', marginTop: 15 },
   buttonDisabled: { opacity: 0.6 },
   buttonText: { color: '#fff', fontSize: 11, fontWeight: '600' },
@@ -454,7 +867,8 @@ const styles = StyleSheet.create({
   imageViewerPrevious: { left: 8 },
   imageViewerNext: { right: 8 },
   imageViewerArrowText: { color: '#fff', fontSize: 40, lineHeight: 44 },
-  imageViewerImage: { width: '100%', height: '78%' },
+  imageViewerImageStage: { width: '100%', height: '78%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  imageViewerImage: { width: '100%', height: '100%' },
   imageViewerDetails: { position: 'absolute', left: 62, right: 62, bottom: 24, alignItems: 'center', gap: 6 },
   imageViewerCaption: { color: '#fff', fontSize: 11, textAlign: 'center' },
   imageViewerCounter: { color: '#c9d1c5', fontSize: 10 },
@@ -471,6 +885,12 @@ const styles = StyleSheet.create({
   reviewName: { color: '#83897e', fontSize: 9, marginTop: 8 },
   address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: '#e9e9dd' },
   addressText: { color: '#68736a', fontSize: 12, lineHeight: 20, marginTop: 8 },
+  adminPanel: { flex: 1, backgroundColor: '#f6f3eb' },
+  adminPanelHeader: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#e3e1d7' },
+  adminPanelTitle: { color: '#23332d', fontSize: 17, fontFamily: 'serif' },
+  adminPanelClose: { paddingVertical: 8, paddingHorizontal: 10 },
+  adminPanelCloseText: { color: '#496552', fontSize: 11, fontWeight: '600' },
+  adminWebView: { flex: 1 },
   footer: { color: '#83877d', fontSize: 9, textAlign: 'center', marginTop: 27 },
   privacyNote: { color: '#8a8e84', fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
 })
