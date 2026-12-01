@@ -60,7 +60,14 @@ async function getReviewIdentity(authorization) {
     if (parsedUrl.protocol === 'https:') avatarUrl = parsedUrl.href
   }
 
-  return { displayName, avatarUrl, provider }
+  return { userId: user.id, displayName, avatarUrl, provider }
 }
 
-module.exports = { getReviewIdentity }
+async function deleteSupabaseUser(userId) {
+  const { error } = await getSupabase().auth.admin.deleteUser(userId)
+  if (error) {
+    throw authError(502, 'No se pudo eliminar la cuenta social. Intentá nuevamente.')
+  }
+}
+
+module.exports = { deleteSupabaseUser, getReviewIdentity }

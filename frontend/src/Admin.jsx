@@ -5,6 +5,7 @@ import './admin.css'
 const tabs = [
   { id: 'services', label: 'Precios' },
   { id: 'reviews', label: 'Opiniones' },
+  { id: 'reports', label: 'Denuncias' },
   { id: 'gallery', label: 'Fotos' },
   { id: 'testimonials', label: 'Testimonios' },
   { id: 'analytics', label: 'Métricas' },
@@ -224,6 +225,91 @@ function ReviewsPanel({ token, onError, onNotice }) {
                   {review.hidden ? 'Publicar' : 'Ocultar'}
                 </button>
                 <button className="admin-button admin-button-danger" onClick={() => remove(review)} type="button">Borrar</button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function ReviewReportsPanel({ token, onError, onNotice }) {
+  const [reports, setReports] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  async function reload() {
+    setLoading(true)
+    try {
+      setReports(await apiRequest('/api/admin/review-reports', { token }))
+    } catch (error) {
+      onError(error.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { reload() }, [token])
+
+  async function updateStatus(report, status) {
+    try {
+      await apiRequest(`/api/admin/review-reports/${report.id}`, {
+        method: 'PATCH',
+        token,
+        body: { status },
+      })
+      setReports((current) => current.filter((item) => item.id !== report.id))
+      onNotice(status === 'resolved' ? 'Denuncia marcada como revisada.' : 'Denuncia descartada.')
+    } catch (error) {
+      onError(error.message)
+    }
+  }
+
+  async function hideAndResolve(report) {
+    try {
+      await apiRequest(`/api/admin/reviews/${report.review.id}`, {
+        method: 'PATCH',
+        token,
+        body: { hidden: true },
+      })
+      await apiRequest(`/api/admin/review-reports/${report.id}`, {
+        method: 'PATCH',
+        token,
+        body: { status: 'resolved' },
+      })
+      setReports((current) => current.filter((item) => item.id !== report.id))
+      onNotice('Opinión oculta y denuncia revisada.')
+    } catch (error) {
+      onError(error.message)
+    }
+  }
+
+  if (loading) return <p className="admin-muted">Cargando denuncias…</p>
+  return (
+    <section className="admin-panel">
+      <h2>Denuncias de opiniones</h2>
+      <p className="admin-muted">Revisá cada reporte y resolvelo, descartalo o escondé la opinión. Las denuncias abiertas se conservan hasta que se atienden.</p>
+      {!reports.length && <p className="admin-empty">No hay denuncias pendientes.</p>}
+      <div className="admin-review-list">
+        {reports.map((report) => (
+          <article className="admin-review" key={report.id}>
+            <div className="admin-review-top">
+              <strong>{report.target === 'user' ? 'Denuncia de autor · ' : ''}{({
+                harassment: 'Acoso u ofensa',
+                privacy: 'Datos personales',
+                spam: 'Spam',
+                other: 'Otro motivo',
+              })[report.reason] || 'Otro motivo'}</strong>
+              <span>{new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' }).format(new Date(report.createdAt))}</span>
+            </div>
+            <p><strong>{report.review.displayName || 'Anónimo'}:</strong> {report.review.comment}</p>
+            {report.details && <p className="admin-muted">Detalle: {report.details}</p>}
+            <div className="admin-review-bottom">
+              <span>Opinión #{report.review.id}</span>
+              <div>
+                <button className="admin-button admin-button-danger" onClick={() => hideAndResolve(report)} type="button">Ocultar y resolver</button>
+                <button className="admin-button admin-button-quiet" onClick={() => updateStatus(report, 'resolved')} type="button">Marcar revisada</button>
+                <button className="admin-button admin-button-quiet" onClick={() => updateStatus(report, 'dismissed')} type="button">Descartar</button>
               </div>
             </div>
           </article>
@@ -630,6 +716,7 @@ export default function Admin() {
         {notice && <p className="admin-alert admin-success" role="status">{notice}</p>}
         {tab === 'services' && <PricesPanel onError={showError} onNotice={showNotice} token={session.token} />}
         {tab === 'reviews' && <ReviewsPanel onError={showError} onNotice={showNotice} token={session.token} />}
+        {tab === 'reports' && <ReviewReportsPanel onError={showError} onNotice={showNotice} token={session.token} />}
         {tab === 'gallery' && <ContentPanel onError={showError} onNotice={showNotice} token={session.token} type="gallery" />}
         {tab === 'testimonials' && <ContentPanel onError={showError} onNotice={showNotice} token={session.token} type="testimonial" />}
         {tab === 'analytics' && <MetricsPanel onError={showError} token={session.token} />}

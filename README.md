@@ -206,5 +206,48 @@ valida la sesión con Supabase y usa el nombre, la foto y el proveedor verificad
 el correo no se guarda ni se muestra. Para aplicar el nuevo esquema de opiniones
 y el orden de servicios en producción, ejecutá `npm run db:migrate:deploy` desde
 `backend` con las variables de producción antes de habilitar la función.
-Para Google Play todavía hacen falta la política de privacidad, las
-declaraciones de datos y los recursos de publicación.
+
+### Controles de opiniones y eliminación
+
+- La publicación requiere aceptar la versión vigente de los términos de opiniones.
+- Cada opinión se puede denunciar; el panel de administración incluye una bandeja
+  de denuncias pendientes. Las cuentas autenticadas pueden bloquear autores; las
+  personas sin cuenta pueden ocultar opiniones en su dispositivo.
+- La eliminación está disponible en la app mediante el enlace web y en
+  `/eliminar-cuenta`. El borrado elimina la cuenta social y las opiniones nuevas
+  vinculadas a ella. Las opiniones antiguas sin identificador de cuenta se
+  atienden manualmente mediante el contacto público.
+- Las métricas propias almacenan tipo de evento y fecha; los registros con más
+  de 90 días se purgan cuando llega una nueva medición.
+
+### Lista pendiente antes de enviar a Google Play
+
+1. Revisá la política publicada en `/privacidad` y los términos en `/terminos`
+   con un profesional legal en Argentina. Confirmá que describen la configuración
+   real de Supabase, Vercel, Netlify, WhatsApp y el proveedor de imágenes usado.
+2. Aplicá la migración en la base de producción antes de desplegar el backend:
+   desde `backend`, ejecutá `npm run db:migrate:deploy` con las variables de
+   producción. No ejecutes una migración de producción sin confirmar la base
+   destino y contar con una copia de seguridad.
+3. En Play Console, usá
+   `https://rociolopezmasajista.netlify.app/privacidad` como política de
+   privacidad y `https://rociolopezmasajista.netlify.app/eliminar-cuenta` como
+   recurso web para solicitar eliminación.
+4. Completá la sección **Seguridad de los datos** según los datos realmente
+   procesados: autenticación e identificador de cuenta, nombre/foto social,
+   opiniones, actividad agregada y transferencia voluntaria de datos a WhatsApp.
+   Declarar proveedores o transferencias incorrectamente puede causar rechazo.
+5. En EAS, configurá `EXPO_PUBLIC_SUPABASE_URL` y
+   `EXPO_PUBLIC_SUPABASE_ANON_KEY` en el entorno `production`. Verificá en
+   `eas credentials --platform android` que el proyecto tiene una clave de carga
+   de producción válida y habilitá Play App Signing. La clave no debe guardarse
+   en Git ni compartirse por chat. El perfil `production` de `mobile/eas.json`
+   genera un Android App Bundle.
+6. La app apunta a Android API 36. Completá también la clasificación de contenido,
+   audiencia, declaración de anuncios (no se integran anuncios), acceso para
+   revisión y los recursos de ficha que solicite Play Console.
+7. Conservá autorización verificable para todas las fotos y capturas que muestren
+   clientes o mensajes de terceros. La aplicación no puede validar esos permisos.
+
+La política y los términos implementados son una base operativa, no una garantía
+legal ni de aprobación de Google. Google revisa cada envío y puede pedir cambios.

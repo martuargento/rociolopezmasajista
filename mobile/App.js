@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
+  Alert,
   FlatList,
   Image,
   Linking,
@@ -13,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { StatusBar } from 'expo-status-bar'
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import * as ExpoLinking from 'expo-linking'
@@ -26,7 +28,10 @@ WebBrowser.maybeCompleteAuthSession()
 
 const whatsappNumber = '5491166571262'
 const adminUrl = 'https://rociolopezmasajista.netlify.app/admin'
+const publicSiteUrl = 'https://rociolopezmasajista.netlify.app'
 const authRedirectScheme = 'rocio-masajes'
+const reviewTermsVersion = '2026-12-01'
+const hiddenReviewsKey = 'rocio-hidden-review-ids'
 const timeOptions = Array.from({ length: 29 }, (_, index) => {
   const minutes = 7 * 60 + index * 30
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
@@ -81,8 +86,12 @@ export default function App() {
   const [reviewName, setReviewName] = useState('')
   const [reviewComment, setReviewComment] = useState('')
   const [reviewRating, setReviewRating] = useState(5)
+  const [reviewTermsAccepted, setReviewTermsAccepted] = useState(false)
   const [reviewMessage, setReviewMessage] = useState('')
   const [reviewSending, setReviewSending] = useState(false)
+  const [reportingReview, setReportingReview] = useState(null)
+  const [reportTarget, setReportTarget] = useState('content')
+  const [hiddenReviewIds, setHiddenReviewIds] = useState([])
   const [authUser, setAuthUser] = useState(null)
   const [authMessage, setAuthMessage] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
@@ -133,6 +142,18 @@ export default function App() {
 
   useEffect(() => {
     let active = true
+    AsyncStorage.getItem(hiddenReviewsKey)
+      .then((value) => {
+        if (!active || !value) return
+        const parsed = JSON.parse(value)
+        if (Array.isArray(parsed)) setHiddenReviewIds(parsed.filter(Number.isInteger))
+      })
+      .catch((error) => console.error('No se pudieron cargar las opiniones ocultas:', error))
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    let active = true
     apiRequest('/api/services')
       .then((items) => {
         if (!active) return
@@ -145,9 +166,6 @@ export default function App() {
         if (active) setFeaturedHero(items.find((item) => item.category === 'featured-hero') || null)
       })
       .catch((error) => { if (active) setContentError(error.message) })
-    apiRequest('/api/reviews')
-      .then((items) => { if (active) setReviews(items) })
-      .catch((error) => { if (active) setContentError(error.message) })
     apiRequest('/api/content?type=gallery')
       .then((items) => { if (active) setGallery(items) })
       .catch((error) => { if (active) setContentError(error.message) })
@@ -157,6 +175,26 @@ export default function App() {
     void trackEvent('page_view')
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    async function loadReviews() {
+      try {
+        let token
+        if (authUser && supabase) {
+          const { data, error } = await supabase.auth.getSession()
+          if (error) throw error
+          token = data.session?.access_token
+        }
+        const items = await apiRequest('/api/reviews', { token })
+        if (active) setReviews(items)
+      } catch (error) {
+        if (active) setContentError(error.message)
+      }
+    }
+    void loadReviews()
+    return () => { active = false }
+  }, [authUser])
 
   useEffect(() => {
     zoomLevel.current = 1
@@ -251,6 +289,14 @@ export default function App() {
     if (error) setAuthMessage(error.message)
   }
 
+  async function openLegalPage(path) {
+    try {
+      await Linking.openURL(`${publicSiteUrl}${path}`)
+    } catch (error) {
+      setAuthMessage('No se pudo abrir la página. Revisá tu conexión e intentá nuevamente.')
+    }
+  }
+
   function handlePinchStateChange(event) {
     const { oldState, scale, state } = event.nativeEvent
     if (state === State.ACTIVE) {
@@ -331,8 +377,12 @@ export default function App() {
 
   async function submitReview() {
     const cleanComment = reviewComment.trim()
-    if (cleanComment.length < 4) {
-      setReviewMessage('Escribí un comentario de al menos 4 caracteres.')
+    if (!reviewTermsAccepted) {
+      setReviewMessage('Aceptá los términos de opiniones antes de publicar.')
+      return
+    }
+    if (cleanComment.length > 0 && cleanComment.length < 4) {
+      setReviewMessage('Si escribís un comentario, debe tener al menos 4 caracteres.')
       return
     }
     setReviewMessage('')
@@ -352,18 +402,70 @@ export default function App() {
           displayName: authUser ? undefined : reviewName,
           comment: cleanComment,
           rating: reviewRating,
+          termsVersion: reviewTermsVersion,
         },
       })
       setReviews((current) => [review, ...current])
       setReviewName('')
       setReviewComment('')
       setReviewRating(5)
+      setReviewTermsAccepted(false)
       setReviewMessage('¡Gracias por compartir tu experiencia!')
       void trackEvent('review_submitted')
     } catch (error) {
       setReviewMessage(error.message)
     } finally {
       setReviewSending(false)
+    }
+  }
+
+  async function reportReview(review, reason, target) {
+    try {
+      let token
+      if (supabase) {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        token = data.session?.access_token
+      }
+      await apiRequest(`/api/reviews/${review.id}/report`, {
+        method: 'POST',
+        token,
+        body: { reason, target },
+      })
+      setReportingReview(null)
+      Alert.alert('Denuncia enviada', 'Gracias. Rocío revisará esta opinión.')
+    } catch (error) {
+      Alert.alert('No se pudo enviar', error.message)
+    }
+  }
+
+  function promptReviewReport(review) {
+    setReportTarget('content')
+    setReportingReview(review)
+  }
+
+  async function blockReview(review) {
+    if (review.isOwn) return
+    if (authUser && supabase) {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        const token = data.session?.access_token
+        if (!token) throw new Error('Tu sesión venció. Volvé a iniciar sesión.')
+        await apiRequest(`/api/reviews/${review.id}/block`, { method: 'POST', token })
+        setReviews(await apiRequest('/api/reviews', { token }))
+      } catch (error) {
+        Alert.alert('No se pudo bloquear', error.message)
+      }
+      return
+    }
+
+    const updated = [...new Set([...hiddenReviewIds, review.id])]
+    try {
+      await AsyncStorage.setItem(hiddenReviewsKey, JSON.stringify(updated))
+      setHiddenReviewIds(updated)
+    } catch (error) {
+      Alert.alert('No se pudo ocultar', 'Intentá nuevamente más tarde.')
     }
   }
 
@@ -670,18 +772,28 @@ export default function App() {
               />
             </>
           )}
-          <Text style={styles.fieldLabel}>Tu comentario</Text>
+          <Text style={styles.fieldLabel}>Tu comentario (opcional)</Text>
           <TextInput maxLength={1200} multiline onChangeText={setReviewComment} placeholder="Contanos tu experiencia" placeholderTextColor="#8a8e84" style={[styles.input, styles.reviewInput]} value={reviewComment} />
           {!!reviewMessage && <Text accessibilityRole="alert" style={styles.error}>{reviewMessage}</Text>}
-          <Pressable accessibilityRole="button" disabled={reviewSending} onPress={submitReview} style={[styles.button, reviewSending && styles.buttonDisabled]}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: reviewTermsAccepted }}
+            onPress={() => setReviewTermsAccepted((accepted) => !accepted)}
+            style={styles.reviewTerms}
+          >
+            <Text style={styles.reviewTermsCheck}>{reviewTermsAccepted ? '✓' : ''}</Text>
+            <Text style={styles.reviewTermsText}>
+              Acepto los <Text onPress={() => { void openLegalPage('/terminos') }} style={styles.legalLink}>términos de opiniones</Text>. Mi calificación y comentario serán públicos; con sesión también se mostrarán mi nombre y foto. <Text onPress={() => { void openLegalPage('/privacidad') }} style={styles.legalLink}>Privacidad</Text>.
+            </Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" disabled={reviewSending || !reviewTermsAccepted} onPress={submitReview} style={[styles.button, (reviewSending || !reviewTermsAccepted) && styles.buttonDisabled]}>
             <Text style={styles.buttonText}>{reviewSending ? 'Enviando…' : 'Publicar opinión'}</Text>
           </Pressable>
-          <Text style={styles.note}>Tu comentario será público. Si iniciás sesión, también se mostrarán tu nombre y foto; tu correo no se publica.</Text>
           <View style={styles.reviewList}>
-            {reviews.map((review) => (
+            {reviews.filter((review) => !hiddenReviewIds.includes(review.id)).map((review) => (
               <View key={review.id} style={styles.reviewCard}>
                 <Text style={styles.reviewStars}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
-                <Text style={styles.reviewText}>{review.comment}</Text>
+                {!!review.comment && <Text style={styles.reviewText}>{review.comment}</Text>}
                 <View style={styles.reviewAuthor}>
                   <ReviewAvatar avatarUrl={review.avatarUrl} displayName={review.displayName || 'Anónimo'} />
                   <View style={styles.reviewAccountText}>
@@ -689,9 +801,21 @@ export default function App() {
                     {review.authenticatedAccount && <Text style={styles.reviewAccountProvider}>Cuenta de {review.authProvider === 'google' ? 'Google' : review.authProvider === 'facebook' ? 'Facebook' : 'usuario verificado'}</Text>}
                   </View>
                 </View>
+                {!review.isOwn && (
+                  <View style={styles.reviewTools}>
+                    <Pressable accessibilityRole="button" onPress={() => promptReviewReport(review)} style={styles.reviewToolButton}>
+                      <Text style={styles.reviewToolText}>Denunciar</Text>
+                    </Pressable>
+                    <Pressable accessibilityRole="button" onPress={() => { void blockReview(review) }} style={styles.reviewToolButton}>
+                      <Text style={styles.reviewToolText}>
+                        {authUser && review.authorLinked ? 'Bloquear autor' : 'Ocultar opinión'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
               </View>
             ))}
-            {reviews.length === 0 && !contentError && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
+            {reviews.filter((review) => !hiddenReviewIds.includes(review.id)).length === 0 && !contentError && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
           </View>
         </View>
 
@@ -701,7 +825,12 @@ export default function App() {
           <Text style={styles.addressText}>Felipe Lavallol 375{'\n'}Grand Bourg · Malvinas Argentinas</Text>
         </View>
         <Text style={styles.footer}>© Rocío López · Masajes & Bienestar</Text>
-        <Text style={styles.privacyNote}>Medimos actividad con conteos agregados, sin guardar IP ni identificar visitantes.</Text>
+        <Text style={styles.privacyNote}>Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</Text>
+        <View style={styles.legalLinks}>
+          <Text onPress={() => { void openLegalPage('/privacidad') }} style={styles.legalLink}>Privacidad</Text>
+          <Text onPress={() => { void openLegalPage('/terminos') }} style={styles.legalLink}>Términos</Text>
+          <Text onPress={() => { void openLegalPage('/eliminar-cuenta') }} style={styles.legalLink}>Eliminar cuenta</Text>
+        </View>
         {!!authMessage && <Text accessibilityRole="alert" style={styles.error}>{authMessage}</Text>}
         <Pressable
           accessibilityRole="button"
@@ -738,6 +867,55 @@ export default function App() {
             style={styles.adminWebView}
           />
         </SafeAreaView>
+      </Modal>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setReportingReview(null)}
+        transparent
+        visible={Boolean(reportingReview)}
+      >
+        <View style={styles.timePickerBackdrop}>
+          <View style={styles.reportDialog}>
+            <Text style={styles.timePickerTitle}>Reportar opinión</Text>
+            <Text style={styles.timePickerNote}>Elegí el motivo que mejor describe el problema.</Text>
+            {reportingReview?.authorLinked && (
+              <View style={styles.reportTargets}>
+                {[
+                  ['content', 'Contenido'],
+                  ['user', 'Autor'],
+                ].map(([target, label]) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: reportTarget === target }}
+                    key={target}
+                    onPress={() => setReportTarget(target)}
+                    style={[styles.reportTarget, reportTarget === target && styles.reportTargetActive]}
+                  >
+                    <Text style={styles.timeOptionText}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+            {[
+              ['privacy', 'Datos personales'],
+              ['harassment', 'Acoso o contenido ofensivo'],
+              ['spam', 'Spam'],
+              ['other', 'Otro motivo'],
+            ].map(([reason, label]) => (
+              <Pressable
+                accessibilityRole="button"
+                key={reason}
+                onPress={() => { void reportReview(reportingReview, reason, reportTarget) }}
+                style={styles.reportOption}
+              >
+                <Text style={styles.timeOptionText}>{label}</Text>
+              </Pressable>
+            ))}
+            <Pressable accessibilityRole="button" onPress={() => setReportingReview(null)} style={styles.timePickerCancel}>
+              <Text style={styles.timePickerCancelText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
       <Modal
         animationType="fade"
@@ -958,11 +1136,18 @@ const styles = StyleSheet.create({
   reviewLoginText: { color: '#657166', fontSize: 10, lineHeight: 15 },
   reviewLoginButtons: { flexDirection: 'row', gap: 8 },
   reviewLoginUnavailable: { color: '#83897e', fontSize: 9, lineHeight: 14 },
+  reviewTerms: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 16 },
+  reviewTermsCheck: { width: 18, height: 18, borderWidth: 1, borderColor: '#9da99c', color: '#496552', textAlign: 'center', fontSize: 13 },
+  reviewTermsText: { flex: 1, color: '#657166', fontSize: 9, lineHeight: 15 },
+  legalLink: { color: '#496552', textDecorationLine: 'underline' },
   reviewList: { gap: 10, marginTop: 17 },
   reviewCard: { padding: 14, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e5e3d8' },
   reviewStars: { color: '#ba8056', fontSize: 12, letterSpacing: 2 },
   reviewText: { color: '#4c594f', fontSize: 12, lineHeight: 18, marginTop: 8 },
   reviewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
+  reviewTools: { flexDirection: 'row', gap: 16, marginTop: 12 },
+  reviewToolButton: { paddingVertical: 5 },
+  reviewToolText: { color: '#68756b', fontSize: 9, textDecorationLine: 'underline' },
   reviewName: { color: '#506052', fontSize: 10 },
   address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: '#e9e9dd' },
   addressText: { color: '#68736a', fontSize: 12, lineHeight: 20, marginTop: 8 },
@@ -974,4 +1159,10 @@ const styles = StyleSheet.create({
   adminWebView: { flex: 1 },
   footer: { color: '#83877d', fontSize: 9, textAlign: 'center', marginTop: 27 },
   privacyNote: { color: '#8a8e84', fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
+  legalLinks: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 8 },
+  reportDialog: { width: '100%', maxWidth: 400, padding: 20, backgroundColor: '#f6f3eb' },
+  reportTargets: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  reportTarget: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fffdf8' },
+  reportTargetActive: { borderColor: '#496552', backgroundColor: '#e9e9dd' },
+  reportOption: { minHeight: 42, justifyContent: 'center', marginTop: 9, paddingHorizontal: 12, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fffdf8' },
 })

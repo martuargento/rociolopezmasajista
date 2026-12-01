@@ -381,9 +381,14 @@ function App() {
         <a className="footer-whatsapp" href={whatsappLink('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">
           Escribime por WhatsApp ↗
         </a>
+        <nav aria-label="Información legal" className="footer-legal">
+          <a href="/privacidad">Privacidad</a>
+          <a href="/terminos">Términos</a>
+          <a href="/eliminar-cuenta">Eliminar cuenta</a>
+        </nav>
         <a className="footer-admin-link" href="/admin">Administración</a>
         <span className="copyright">© {new Date().getFullYear()} Rocío López</span>
-        <span className="footer-disclosure">Medimos actividad con conteos agregados, sin guardar IP ni identificar visitantes.</span>
+        <span className="footer-disclosure">Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</span>
       </footer>
 
       <BookingDialog

@@ -42,6 +42,8 @@ router.patch('/services/:id', asyncHandler(publicController.updateService))
 router.get('/reviews', asyncHandler(publicController.listAdminReviews))
 router.patch('/reviews/:id', asyncHandler(publicController.setReviewVisibility))
 router.delete('/reviews/:id', asyncHandler(publicController.deleteReview))
+router.get('/review-reports', asyncHandler(publicController.listReviewReports))
+router.patch('/review-reports/:id', asyncHandler(publicController.resolveReviewReport))
 
 router.get('/content', asyncHandler(content.listAdmin))
 router.post('/content', upload.single('image'), asyncHandler(content.create))

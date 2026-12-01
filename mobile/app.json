@@ -10,6 +10,9 @@
     "android": {
       "package": "com.rociolopez.masajes",
       "versionCode": 10,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#efe6d6"

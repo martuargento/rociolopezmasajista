@@ -42,11 +42,47 @@ model Opinion {
   avatarUrl             String?  @map("avatar_url")
   proveedorAutenticacion String? @map("proveedor_autenticacion")
   cuentaAutenticada     Boolean  @default(false) @map("cuenta_autenticada")
+  authUserId            String?  @map("auth_user_id") @db.Uuid
+  terminosVersion       String?  @map("terminos_version")
   creadoEn              DateTime @default(now()) @map("creado_en")
   actualizadoEn         DateTime @updatedAt @map("actualizado_en")
+  denuncias             DenunciaOpinion[]
+  bloqueosPorOpinion    BloqueoOpinion[] @relation("OpinionBloqueada")
 
   @@index([oculta, creadoEn], map: "opiniones_oculta_creado_en_idx")
+  @@index([authUserId], map: "opiniones_auth_user_id_idx")
   @@map("opiniones")
+}
+
+model DenunciaOpinion {
+  id              Int      @id @default(autoincrement())
+  opinionId       Int      @map("opinion_id")
+  opinion         Opinion  @relation(fields: [opinionId], references: [id], onDelete: Cascade)
+  reporterUserId  String?  @map("reporter_user_id") @db.Uuid
+  reportedUserId  String?  @map("reported_user_id") @db.Uuid
+  tipo            String   @default("content")
+  motivo          String
+  detalle         String?
+  estado          String   @default("pending")
+  creadoEn        DateTime @default(now()) @map("creado_en")
+  actualizadoEn   DateTime @updatedAt @map("actualizado_en")
+
+  @@index([estado, creadoEn], map: "denuncias_opiniones_estado_creado_en_idx")
+  @@map("denuncias_opiniones")
+}
+
+model BloqueoOpinion {
+  id                    Int      @id @default(autoincrement())
+  bloqueadorUserId      String   @map("bloqueador_user_id") @db.Uuid
+  bloqueadoUserId       String?  @map("bloqueado_user_id") @db.Uuid
+  bloqueadaOpinionId    Int?     @map("bloqueada_opinion_id")
+  opinionBloqueada      Opinion? @relation("OpinionBloqueada", fields: [bloqueadaOpinionId], references: [id], onDelete: Cascade)
+  creadoEn              DateTime @default(now()) @map("creado_en")
+
+  @@unique([bloqueadorUserId, bloqueadoUserId], map: "bloqueos_opinion_bloqueador_usuario_key")
+  @@unique([bloqueadorUserId, bloqueadaOpinionId], map: "bloqueos_opinion_bloqueador_opinion_key")
+  @@index([bloqueadoUserId], map: "bloqueos_opinion_bloqueado_usuario_idx")
+  @@map("bloqueos_opinion")
 }
 
 model Imagen {
@@ -73,5 +109,6 @@ model Analitica {
   creadoEn DateTime @default(now()) @map("creado_en")
 
   @@index([fecha, nombre], map: "analiticas_fecha_nombre_idx")
+  @@index([creadoEn], map: "analiticas_creado_en_idx")
   @@map("analiticas")
 }

@@ -17,7 +17,7 @@ function toApiService(servicio) {
   }
 }
 
-function toApiReview(opinion) {
+function toApiReview(opinion, viewerUserId) {
   return {
     id: opinion.id,
     displayName: opinion.nombreVisible,
@@ -26,6 +26,8 @@ function toApiReview(opinion) {
     avatarUrl: opinion.avatarUrl,
     authProvider: opinion.proveedorAutenticacion,
     authenticatedAccount: opinion.cuentaAutenticada,
+    authorLinked: Boolean(opinion.authUserId),
+    isOwn: Boolean(viewerUserId && opinion.authUserId === viewerUserId),
     hidden: opinion.oculta,
     createdAt: opinion.creadoEn,
     updatedAt: opinion.actualizadoEn,
