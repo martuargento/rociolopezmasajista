@@ -25,18 +25,19 @@ export function PrivacyPage() {
 
       <h2>Datos que usamos</h2>
       <ul>
-        <li>Las opiniones incluyen calificación y comentario. Si elegís iniciar sesión con Google o Facebook, el servicio recibe el nombre, la foto de perfil y el proveedor de autenticación para mostrar tu identidad junto a la opinión. Se guarda un identificador interno de cuenta para permitir el bloqueo y el borrado de opiniones asociadas. El correo se procesa para autenticar la cuenta, pero no se publica ni se guarda en la opinión.</li>
-        <li>Si pedís un turno, los datos que completás se incorporan a un mensaje de WhatsApp solo cuando elegís abrirlo. La solicitud se envía directamente a WhatsApp y no queda reservada hasta que Rocío la confirme.</li>
+        <li>Las opiniones incluyen calificación, comentario y, si lo escribís, tu nombre; estos datos son públicos. Si iniciás sesión con Google o Facebook, se muestra junto a la opinión el nombre y la foto de perfil obtenidos del proveedor. Supabase Auth procesa y puede conservar el correo como parte de la cuenta; el correo no se incluye en la opinión ni se muestra públicamente. Se conserva un identificador de cuenta para vincular opiniones, bloqueos y solicitudes de eliminación.</li>
+        <li>Si pedís un turno, el servicio y el horario elegido, y los datos opcionales que completás, se incorporan a un mensaje de WhatsApp cuando elegís abrirlo. La app no guarda la solicitud ni reserva el turno; WhatsApp recibe los datos cuando decidís enviarlos y Rocío debe confirmar la disponibilidad.</li>
         <li>La aplicación registra el tipo y el día de eventos de uso (visita, consulta de turno y opinión), sin asociarlos a una cuenta. Se agrupan para mostrar métricas y los registros con más de 90 días se purgan cuando llega un nuevo evento.</li>
-        <li>Las denuncias y bloqueos se usan para moderar opiniones y personalizar qué contenido ves.</li>
+        <li>Las denuncias guardan el motivo, el identificador de la opinión y el detalle opcional que escribas; si iniciás sesión, se vincula el identificador de tu cuenta y, si denunciás a un autor, el identificador de su cuenta. Los bloqueos guardan la cuenta o la opinión que elegiste bloquear para personalizar el contenido que ves.</li>
       </ul>
 
       <h2>Proveedores y divulgación</h2>
-      <p>La autenticación y los datos de opiniones se procesan con Supabase. La web y la API se alojan en Netlify y Vercel. Las imágenes se alojan en Supabase Storage o Cloudinary, según la configuración vigente. Google y Meta/Facebook procesan el inicio de sesión; WhatsApp recibe los datos que decidís enviar al solicitar un turno. Estos proveedores también pueden tratar datos técnicos de conexión para prestar y proteger sus servicios, según sus propias políticas.</p>
-      <p>No vendemos los datos personales. No incorporamos publicidad personalizada en la app.</p>
+      <p>Supabase procesa la autenticación, la base de datos y el almacenamiento de imágenes. La web se aloja en Netlify y la API en Vercel. Google y Meta/Facebook procesan el inicio de sesión; WhatsApp recibe los datos que decidís enviar al solicitar un turno. Estos proveedores también pueden tratar datos técnicos de conexión para prestar y proteger sus servicios, según sus propias políticas.</p>
+      <p>No vendemos datos personales ni incorporamos publicidad o SDKs de publicidad en la app.</p>
 
       <h2>Conservación y eliminación</h2>
       <p>Las opiniones permanecen visibles hasta que se eliminan por solicitud de su autor o por moderación. Si tenés una cuenta, podés iniciar su eliminación desde la app o desde <a href="/eliminar-cuenta">la página de eliminación de cuenta</a>; se eliminarán la cuenta y las opiniones vinculadas a ella. Las opiniones antiguas creadas antes de asociar el identificador de cuenta pueden requerir una solicitud manual. Para eliminar una opinión de invitado, escribí al correo de contacto e indicá cómo identificarla.</p>
+      <p>Las denuncias se conservan asociadas a la opinión que motivó el reporte y se eliminan cuando se elimina esa opinión o la cuenta relacionada. Los bloqueos asociados a una cuenta se eliminan cuando se elimina dicha cuenta.</p>
       <p>Las imágenes de clientes o testimonios solo deben publicarse con autorización. No incluyas información médica o sensible en opiniones públicas ni en mensajes de turno.</p>
 
       <h2>Derechos y cambios</h2>
@@ -136,6 +137,7 @@ export function DeleteAccountPage() {
     <LegalLayout title="Eliminar cuenta y datos">
       <p>Esta página permite solicitar la eliminación de una cuenta usada para publicar opiniones en Rocío López Masajes.</p>
       <p>La eliminación borra la cuenta autenticada y las opiniones, denuncias y bloqueos asociados. Algunas opiniones antiguas podrían no estar vinculadas a una cuenta; escribí al correo de contacto para pedir su revisión. La solicitud se procesa después de verificar tu identidad.</p>
+      <p>Los registros de analítica se guardan por tipo de evento y día, sin vincularlos a tu cuenta. No se eliminan al borrar la cuenta y se purgan cuando superan los 90 días, al procesarse una nueva medición.</p>
       {!authReady ? <p aria-live="polite">Comprobando sesión…</p> : session ? (
         <section className="legal-account">
           <p>Sesión identificada. Confirmá para eliminar la cuenta y sus datos asociados.</p>
