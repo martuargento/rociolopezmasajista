@@ -86,7 +86,7 @@ export default function Reviews() {
       window.sessionStorage.removeItem(reviewLoginReturnKey)
       window.history.replaceState(null, '', `${window.location.pathname}#opiniones`)
       window.requestAnimationFrame(() => {
-        document.getElementById('opiniones')?.scrollIntoView({ behavior: 'smooth' })
+        document.getElementById('review-comment')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       })
     }
 
@@ -215,9 +215,11 @@ export default function Reviews() {
               <p>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</p>
               <div className="review-login-actions">
                 <button disabled={authPending || !supabase} onClick={() => signIn('google')} type="button">
+                  <span aria-hidden="true" className="review-provider-icon review-provider-google">G</span>
                   {authPending ? 'Conectando…' : 'Continuar con Google'}
                 </button>
                 <button disabled={authPending || !supabase} onClick={() => signIn('facebook')} type="button">
+                  <span aria-hidden="true" className="review-provider-icon review-provider-facebook">f</span>
                   Continuar con Facebook
                 </button>
               </div>
@@ -248,7 +250,7 @@ export default function Reviews() {
           </label>}
           <label>
             Tu comentario <span className="optional">(opcional)</span>
-            <textarea maxLength="1200" onChange={(event) => setComment(event.target.value)} rows="4" value={comment} />
+            <textarea id="review-comment" maxLength="1200" onChange={(event) => setComment(event.target.value)} rows="4" value={comment} />
           </label>
           <label className="review-terms">
             <input checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} required type="checkbox" />

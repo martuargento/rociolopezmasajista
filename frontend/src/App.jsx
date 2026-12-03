@@ -420,7 +420,7 @@ function App() {
         <nav aria-label="Información legal" className="footer-legal">
           <a href="/privacidad">Privacidad</a>
           <a href="/terminos">Términos</a>
-          <a href="/eliminar-cuenta">Eliminar cuenta</a>
+          <a href="/eliminar-cuenta">Cómo eliminar tu cuenta</a>
         </nav>
         <a className="footer-admin-link" href="/admin">Administración</a>
         <span className="copyright">© {new Date().getFullYear()} Rocío López</span>
