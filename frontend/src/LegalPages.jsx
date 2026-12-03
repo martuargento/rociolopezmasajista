@@ -3,7 +3,7 @@ import { apiRequest } from './api'
 import { supabase } from './auth'
 
 const contactEmail = 'martinalejandronuniez@gmail.com'
-const reviewTermsVersion = '2026-12-01'
+const reviewTermsVersion = '2026-12-03'
 
 function LegalLayout({ title, children }) {
   return (
@@ -11,7 +11,7 @@ function LegalLayout({ title, children }) {
       <a className="legal-back" href="/">← Volver a Rocío López Masajes</a>
       <span className="eyebrow">ROCÍO LÓPEZ · MASAJES & BIENESTAR</span>
       <h1>{title}</h1>
-      <p className="legal-updated">Actualizado el 1 de diciembre de 2026</p>
+      <p className="legal-updated">Actualizado el 3 de diciembre de 2026</p>
       <div className="legal-content">{children}</div>
       <a className="legal-contact" href={`mailto:${contactEmail}`}>Consultas de privacidad: {contactEmail}</a>
     </main>
@@ -26,13 +26,14 @@ export function PrivacyPage() {
       <h2>Datos que usamos</h2>
       <ul>
         <li>Las opiniones incluyen calificación, comentario y, si lo escribís, tu nombre; estos datos son públicos. Si iniciás sesión con Google o Facebook, se muestra junto a la opinión el nombre y la foto de perfil obtenidos del proveedor. Supabase Auth procesa y puede conservar el correo como parte de la cuenta; el correo no se incluye en la opinión ni se muestra públicamente. Se conserva un identificador de cuenta para vincular opiniones, bloqueos y solicitudes de eliminación.</li>
+        <li>Al publicar una opinión, su calificación, nombre visible (si lo incluís o usás una cuenta) y comentario se envían por correo a Rocío y a quienes administran el sitio para avisarles de la nueva publicación. No se incluye el correo de tu cuenta ni credenciales.</li>
         <li>Si pedís un turno, el servicio y el horario elegido, y los datos opcionales que completás, se incorporan a un mensaje de WhatsApp cuando elegís abrirlo. La app no guarda la solicitud ni reserva el turno; WhatsApp recibe los datos cuando decidís enviarlos y Rocío debe confirmar la disponibilidad.</li>
         <li>La aplicación registra el tipo y el día de eventos de uso (visita, consulta de turno y opinión), sin asociarlos a una cuenta. Se agrupan para mostrar métricas y los registros con más de 90 días se purgan cuando llega un nuevo evento.</li>
         <li>Las denuncias guardan el motivo, el identificador de la opinión y el detalle opcional que escribas; si iniciás sesión, se vincula el identificador de tu cuenta y, si denunciás a un autor, el identificador de su cuenta. Los bloqueos guardan la cuenta o la opinión que elegiste bloquear para personalizar el contenido que ves.</li>
       </ul>
 
       <h2>Proveedores y divulgación</h2>
-      <p>Supabase procesa la autenticación, la base de datos y el almacenamiento de imágenes. La web se aloja en Netlify y la API en Vercel. Google y Meta/Facebook procesan el inicio de sesión; WhatsApp recibe los datos que decidís enviar al solicitar un turno. Estos proveedores también pueden tratar datos técnicos de conexión para prestar y proteger sus servicios, según sus propias políticas.</p>
+      <p>Supabase procesa la autenticación, la base de datos y el almacenamiento de imágenes. La web se aloja en Netlify y la API en Vercel. Resend procesa el envío de avisos de opiniones por correo en nombre del servicio. Google y Meta/Facebook procesan el inicio de sesión; WhatsApp recibe los datos que decidís enviar al solicitar un turno. Estos proveedores también pueden tratar datos técnicos de conexión para prestar y proteger sus servicios, según sus propias políticas.</p>
       <p>No vendemos datos personales ni incorporamos publicidad o SDKs de publicidad en la app.</p>
 
       <h2>Conservación y eliminación</h2>
@@ -54,6 +55,7 @@ export function ReviewTermsPage() {
       <ol>
         <li>Publicá solo una experiencia real relacionada con los servicios de Rocío. Tu calificación y comentario serán visibles públicamente.</li>
         <li>Si usás Google o Facebook, autorizás que se muestre junto a la opinión el nombre y la foto pública obtenidos del proveedor. El correo no se muestra.</li>
+        <li>Al publicar, autorizás que la calificación, el nombre visible y el comentario (si escribís uno) se envíen por correo a Rocío y a quienes administran el sitio para avisarles de la nueva opinión. No se envían el correo de tu cuenta ni credenciales.</li>
         <li>No publiques amenazas, acoso, discriminación, contenido sexual, spam, suplantaciones ni datos personales propios o de terceros. No subas información médica o sensible.</li>
         <li>Podés denunciar una opinión o, cuando tenga una cuenta vinculada, a su autor desde la propia publicación. Rocío revisará los reportes y podrá ocultar o eliminar contenido que infrinja estos términos o la ley.</li>
         <li>Podés ocultar publicaciones en tu dispositivo o bloquear a un autor con una cuenta autenticada. El bloqueo afecta el contenido que ves desde tu cuenta.</li>

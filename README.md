@@ -145,6 +145,11 @@ la administración de precios e imágenes se realiza desde el panel web.
    `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SUPABASE_URL`,
    `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` y
    `CORS_ORIGINS`. Generá un `JWT_SECRET_KEY` nuevo y aleatorio.
+   Para avisos de nuevas opiniones, configurá también `RESEND_API_KEY`,
+   `REVIEW_NOTIFICATION_FROM` (un remitente de un dominio verificado en Resend)
+   y `REVIEW_NOTIFICATION_TO` (las dos direcciones separadas por coma). No
+   guardes estos valores privados en Git; sin ellos la opinión se publica, pero
+   el backend informa que no pudo enviar el aviso.
 3. Antes de usar la API, desde `backend` ejecutá una vez
    `npm run db:migrate:deploy` y `npm run db:seed` con `.env` configurado. La
    compilación de Vercel genera Prisma Client, pero no modifica la base.
@@ -236,7 +241,11 @@ y el orden de servicios en producción, ejecutá `npm run db:migrate:deploy` des
 4. Completá la sección **Seguridad de los datos** según los datos realmente
    procesados: autenticación e identificador de cuenta, nombre/foto social,
    opiniones, actividad agregada y transferencia voluntaria de datos a WhatsApp.
-   Declarar proveedores o transferencias incorrectamente puede causar rechazo.
+   Las opiniones se notifican a administradores por Resend, que actúa como
+   proveedor de servicio. Revisá las declaraciones con la configuración real;
+   Google excluye de “compartir” las transferencias a proveedores que procesan
+   datos por instrucciones del desarrollador, pero la declaración debe reflejar
+   todos los datos recopilados y sus usos.
 5. En EAS, configurá `EXPO_PUBLIC_SUPABASE_URL` y
    `EXPO_PUBLIC_SUPABASE_ANON_KEY` en el entorno `production`. Verificá en
    `eas credentials --platform android` que el proyecto tiene una clave de carga

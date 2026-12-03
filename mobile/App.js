@@ -30,7 +30,7 @@ const whatsappNumber = '5491166571262'
 const adminUrl = 'https://rociolopezmasajista.netlify.app/admin'
 const publicSiteUrl = 'https://rociolopezmasajista.netlify.app'
 const authRedirectScheme = 'rocio-masajes'
-const reviewTermsVersion = '2026-12-01'
+const reviewTermsVersion = '2026-12-03'
 const hiddenReviewsKey = 'rocio-hidden-review-ids'
 const timeOptions = Array.from({ length: 29 }, (_, index) => {
   const minutes = 7 * 60 + index * 30
@@ -410,7 +410,9 @@ export default function App() {
       setReviewComment('')
       setReviewRating(5)
       setReviewTermsAccepted(false)
-      setReviewMessage('¡Gracias por compartir tu experiencia!')
+      setReviewMessage(review.notificationSent === false
+        ? 'Tu opinión se publicó, pero no se pudo enviar el aviso por email al equipo.'
+        : '¡Gracias por compartir tu experiencia!')
       void trackEvent('review_submitted')
     } catch (error) {
       setReviewMessage(error.message)
@@ -783,7 +785,7 @@ export default function App() {
           >
             <Text style={styles.reviewTermsCheck}>{reviewTermsAccepted ? '✓' : ''}</Text>
             <Text style={styles.reviewTermsText}>
-              Acepto los <Text onPress={() => { void openLegalPage('/terminos') }} style={styles.legalLink}>términos de opiniones</Text>. Mi calificación y comentario serán públicos; con sesión también se mostrarán mi nombre y foto. <Text onPress={() => { void openLegalPage('/privacidad') }} style={styles.legalLink}>Privacidad</Text>.
+              Acepto los <Text onPress={() => { void openLegalPage('/terminos') }} style={styles.legalLink}>términos de opiniones</Text>. Mi opinión será pública y el equipo recibirá un aviso por email con su contenido. <Text onPress={() => { void openLegalPage('/privacidad') }} style={styles.legalLink}>Privacidad</Text>.
             </Text>
           </Pressable>
           <Pressable accessibilityRole="button" disabled={reviewSending || !reviewTermsAccepted} onPress={submitReview} style={[styles.button, (reviewSending || !reviewTermsAccepted) && styles.buttonDisabled]}>

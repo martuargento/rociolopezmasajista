@@ -1,10 +1,11 @@
 const prisma = require('../lib/prisma')
 const { toApiReview, toApiService } = require('../lib/apiSerializers')
+const { sendReviewNotification } = require('../lib/reviewNotifications')
 const { deleteSupabaseUser, getReviewIdentity } = require('../lib/supabaseAuth')
 
 const validEvents = new Set(['page_view', 'booking_click', 'review_submitted'])
 const validReportReasons = new Set(['harassment', 'privacy', 'spam', 'other'])
-const reviewTermsVersion = '2026-12-01'
+const reviewTermsVersion = '2026-12-03'
 
 async function listServices(req, res) {
   const services = await prisma.servicio.findMany({
@@ -94,7 +95,14 @@ async function createReview(req, res) {
       terminosVersion: reviewTermsVersion,
     },
   })
-  res.status(201).json(toApiReview(opinion, identity?.userId))
+  let notificationSent = false
+  try {
+    await sendReviewNotification(opinion)
+    notificationSent = true
+  } catch (error) {
+    console.error(`No se pudo enviar el aviso por email de la opinión #${opinion.id}:`, error)
+  }
+  res.status(201).json({ ...toApiReview(opinion, identity?.userId), notificationSent })
 }
 
 async function createReviewReport(req, res) {

@@ -3,7 +3,7 @@ import { apiRequest, trackEvent } from '../api'
 import { supabase } from '../auth'
 
 const reviewLoginReturnKey = 'rocio-review-login-return'
-const reviewTermsVersion = '2026-12-01'
+const reviewTermsVersion = '2026-12-03'
 
 function StarRating({ rating, label }) {
   return (
@@ -171,7 +171,9 @@ export default function Reviews() {
       setComment('')
       setRating(5)
       setTermsAccepted(false)
-      setNotice('¡Gracias por compartir tu experiencia!')
+      setNotice(review.notificationSent === false
+        ? 'Tu opinión se publicó, pero no se pudo enviar el aviso por email al equipo.'
+        : '¡Gracias por compartir tu experiencia!')
       void trackEvent('review_submitted')
     } catch (requestError) {
       setError(requestError.message)
@@ -263,7 +265,7 @@ export default function Reviews() {
           </label>
           <label className="review-terms">
             <input checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} required type="checkbox" />
-            <span>Acepto los <a href="/terminos">términos de opiniones</a>. Mi calificación y comentario serán públicos; con sesión también se mostrarán mi nombre y foto. <a href="/privacidad">Privacidad</a>.</span>
+            <span>Acepto los <a href="/terminos">términos de opiniones</a>. Mi opinión será pública y el equipo recibirá un aviso por email con su contenido. <a href="/privacidad">Privacidad</a>.</span>
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           {notice && <p className="form-success" role="status">{notice}</p>}
