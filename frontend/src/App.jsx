@@ -102,7 +102,7 @@ function BookingDialog({ selectedService, services, onSelectService, onClose }) 
         <span className="eyebrow">Tu momento empieza acá</span>
         <h2 id="booking-title">Pedí tu turno</h2>
         <p className="dialog-intro">
-          Elegí una fecha y un horario tentativos. Rocío te responderá por WhatsApp para confirmar.
+          Elegí una fecha y un horario tentativos. Te respondo por WhatsApp para confirmar disponibilidad.
         </p>
         <form className="booking-form" onSubmit={submitRequest}>
           <label>
@@ -271,7 +271,7 @@ function App() {
             <h2>Tu cuerpo también<br />necesita <em>que lo escuches.</em></h2>
             <div className="intro-text">
               <p>
-                A veces el cuerpo pide bajar un cambio. En cada sesión, Rocío combina escucha, manos expertas y un ambiente sereno para que puedas soltar tensiones a tu propio ritmo.
+                A veces el cuerpo pide bajar un cambio. En cada sesión, te escucho y adapto el masaje a lo que necesitás, en un ambiente sereno y a tu propio ritmo.
               </p>
               <a className="text-link" href="#masajes">Descubrí los masajes <span aria-hidden="true">→</span></a>
             </div>
@@ -352,7 +352,7 @@ function App() {
             <div className="section-label"><span>03</span> EL ESPACIO</div>
             <h2>Un lugar cálido.<br /><em>Tu momento.</em></h2>
             <p>
-              Un gabinete preparado con dedicación para que te sientas cómoda desde que llegás. Estamos en Grand Bourg, Malvinas Argentinas.
+              Preparé el gabinete con dedicación para que te sientas a gusto desde que llegás. Estoy en Grand Bourg, Malvinas Argentinas.
             </p>
             <a
               className="text-link"
@@ -373,7 +373,7 @@ function App() {
           <div className="section-label"><span>04</span> EL ESPACIO Y SU HISTORIA</div>
           <div className="gallery-heading">
             <h2>Un poquito <em>de este lugar.</em></h2>
-            <p>El gabinete, las sesiones y la formación de Rocío, en imágenes.</p>
+            <p>Un recorrido por mi espacio, mis sesiones y mi formación profesional.</p>
           </div>
           <ContentGallery type="gallery" />
         </section>
@@ -384,7 +384,7 @@ function App() {
             <div className="section-label"><span>05</span> PALABRAS QUE ACOMPAÑAN</div>
             <h2>Las experiencias de quienes<br /><em>ya pasaron por acá.</em></h2>
             <p>
-              Mensajes antiguos de WhatsApp y Facebook, presentados como testimonios y separados de las nuevas opiniones con estrellas.
+              Mensajes que me compartieron por WhatsApp y Facebook, separados de las opiniones con estrellas.
             </p>
             <ContentGallery type="testimonial" />
           </div>
@@ -397,11 +397,11 @@ function App() {
           <div className="closing-orb orb-two" />
           <div className="section-label section-label-light"><span>UN MOMENTO PARA VOS</span></div>
           <h2>¿Tu cuerpo te está<br /><em>pidiendo una pausa?</em></h2>
-          <p>Contame qué necesitás. Vemos juntas qué momento te queda mejor.</p>
+          <p>Contame qué necesitás y coordinamos un horario que te quede bien.</p>
           <button className="button button-cream" onClick={() => openBooking()} type="button">
             Consultar por WhatsApp <span aria-hidden="true">↗</span>
           </button>
-          <small>La solicitud queda pendiente hasta que Rocío confirme disponibilidad.</small>
+          <small>Te respondo por WhatsApp para confirmar el horario.</small>
         </section>
       </main>
 

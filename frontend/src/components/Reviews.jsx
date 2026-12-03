@@ -193,7 +193,7 @@ export default function Reviews() {
           <h2>Unas palabras <em>de vos.</em></h2>
           {average && <p className="review-average"><StarRating rating={Math.round(Number(average))} /> {average} · {reviews.length} opiniones</p>}
         </div>
-        <p>Si ya compartiste un momento con Rocío, contanos cómo fue tu experiencia.</p>
+        <p>¿Ya recibiste un masaje conmigo? Me encantaría saber cómo fue tu experiencia.</p>
       </div>
 
       <div className="review-layout">
