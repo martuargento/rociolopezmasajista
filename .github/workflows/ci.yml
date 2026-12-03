@@ -26,11 +26,19 @@ jobs:
           node --check server.js
           node --check src/config/app.js
           node --check src/controllers/auth.controller.js
-          node --check src/controllers/content.controller.js
-          node --check src/controllers/public.controller.js
-          node --check src/lib/apiSerializers.js
+          node --check src/controllers/analiticas.controller.js
+          node --check src/controllers/contenido.controller.js
+          node --check src/controllers/opiniones.controller.js
+          node --check src/controllers/servicios.controller.js
+          node --check src/lib/notificacionesOpiniones.js
+          node --check src/lib/serializadoresApi.js
           node --check src/lib/supabaseStorage.js
           node --check src/routes/admin.routes.js
+          node --check src/routes/analiticas.routes.js
+          node --check src/routes/auth.routes.js
+          node --check src/routes/contenido.routes.js
+          node --check src/routes/opiniones.routes.js
+          node --check src/routes/servicios.routes.js
           node --check prisma/seed.js
       - name: Install and build web
         run: |
