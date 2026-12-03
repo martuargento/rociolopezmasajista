@@ -144,7 +144,8 @@ h2 { font-size: clamp(39px, 4.3vw, 57px); line-height: 1.08; margin-bottom: 0; }
 .service-card > p { color: #747a70; font-size: 11px; margin: 0 0 10px; }
 .service-detail { color: var(--green); font-size: 9px; font-weight: 600; }
 .service-bottom { border-top: 1px solid #dedfd4; margin-top: 18px; padding-top: 12px; display: flex; align-items: center; justify-content: space-between; color: #72796f; font-size: 10px; }
-.service-bottom button { width: 28px; height: 28px; border: 0; border-radius: 50%; color: #fff; background: var(--green); font-size: 14px; }
+.service-bottom button { min-height: 32px; border: 0; border-radius: 2px; padding: 0 12px; color: #fff; background: var(--green); font-size: 9px; font-weight: 600; white-space: nowrap; }
+.service-bottom button span { margin-left: 6px; }
 .price-note { margin: 17px 0 0; text-align: right; color: #cbd1c4; font-size: 9px; }
 
 .story-section { padding-top: 112px; padding-bottom: 117px; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 95px; }

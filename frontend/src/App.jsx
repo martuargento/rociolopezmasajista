@@ -4,6 +4,33 @@ import ContentGallery from './components/ContentGallery'
 import Reviews from './components/Reviews'
 
 const whatsappNumber = '5491166571262'
+const bookingTimes = Array.from({ length: 27 }, (_, index) => {
+  const minutes = 8 * 60 + index * 30
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+})
+const servicePresentationByDuration = {
+  60: {
+    name: 'Masajes con piedras calientes',
+    sessionType: 'SESIÓN / HORA COMPLETA',
+    summary: 'Una experiencia completa para aflojar tensiones y recuperar el bienestar de pies a cabeza.',
+    detail: 'Masaje completo con piedras calientes',
+  },
+  30: {
+    name: 'Alivio en la espalda',
+    sessionType: 'SESIÓN / MEDIA HORA',
+    summary: 'Media hora enfocada únicamente en la espalda para soltar contracturas.',
+    detail: '30 minutos · Únicamente espalda',
+  },
+}
+
+function getServicePresentation(service) {
+  return servicePresentationByDuration[service.durationMinutes] || {
+    name: service.name,
+    sessionType: `SESIÓN / ${service.durationMinutes} MIN`,
+    summary: service.description,
+    detail: service.description,
+  }
+}
 
 function whatsappLink(message) {
   return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`
@@ -29,14 +56,19 @@ function BookingDialog({ selectedService, services, onSelectService, onClose }) 
       setError('Elegí el día y el horario que preferís.')
       return
     }
+    if (!bookingTimes.includes(time)) {
+      setError('Elegí un horario entre las 08:00 y las 21:00, en intervalos de 30 minutos.')
+      return
+    }
 
     const formattedDate = new Intl.DateTimeFormat('es-AR', {
       dateStyle: 'long',
       timeZone: 'UTC',
     }).format(new Date(`${date}T12:00:00Z`))
+    const servicePresentation = getServicePresentation(selectedService)
     const lines = [
       'Hola Rocío, quisiera consultar por un turno:',
-      `• Servicio: ${selectedService.name} (${selectedService.durationMinutes} min)`,
+      `• Servicio: ${servicePresentation.name} (${selectedService.durationMinutes} min)`,
       selectedService.priceArs > 0
         ? `• Precio publicado: ${new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(selectedService.priceArs)}`
         : '• Precio: a confirmar',
@@ -84,7 +116,7 @@ function BookingDialog({ selectedService, services, onSelectService, onClose }) 
             >
               {services.map((service) => (
                 <option key={service.id} value={service.id}>
-                  {service.name} · {service.durationMinutes} min
+                  {getServicePresentation(service).name} · {service.durationMinutes} min
                 </option>
               ))}
             </select>
@@ -96,7 +128,12 @@ function BookingDialog({ selectedService, services, onSelectService, onClose }) 
             </label>
             <label>
               Horario
-              <input onChange={(event) => setTime(event.target.value)} required type="time" value={time} />
+              <select onChange={(event) => setTime(event.target.value)} required value={time}>
+                <option disabled value="">Seleccioná un horario</option>
+                {bookingTimes.map((bookingTime) => (
+                  <option key={bookingTime} value={bookingTime}>{bookingTime}</option>
+                ))}
+              </select>
             </label>
           </div>
           <label>
@@ -200,7 +237,7 @@ function App() {
             </p>
             <div className="hero-actions">
               <button className="button button-primary" onClick={() => openBooking()} type="button">
-                Encontrá tu momento <span aria-hidden="true">↗</span>
+                Pedir turno <span aria-hidden="true">↗</span>
               </button>
               <a className="text-link" href="#testimonios">Conocé la experiencia <span aria-hidden="true">↓</span></a>
             </div>
@@ -256,43 +293,42 @@ function App() {
               <p>Dos duraciones para que encuentres la que mejor acompaña tu día.</p>
             </div>
             <div className="service-grid">
-              {services.map((service, index) => (
-                <article className="service-card" key={service.id}>
-                  <div className="service-topline"><span>{String(index + 1).padStart(2, '0')} / SESIÓN</span><span>{service.durationMinutes} min</span></div>
-                  {featuredByCategory[`featured-service-${service.durationMinutes}`] ? (
-                    <div className="service-illustration service-illustration-photo">
-                      <img
-                        alt={featuredByCategory[`featured-service-${service.durationMinutes}`].caption || `Foto del masaje de ${service.durationMinutes} minutos`}
-                        loading="lazy"
-                        src={apiImageUrl(featuredByCategory[`featured-service-${service.durationMinutes}`].imageUrl)}
-                      />
+              {services.map((service) => {
+                const presentation = getServicePresentation(service)
+                return (
+                  <article className="service-card" key={service.id}>
+                    <div className="service-topline"><span>{presentation.sessionType}</span><span>{service.durationMinutes} min</span></div>
+                    {featuredByCategory[`featured-service-${service.durationMinutes}`] ? (
+                      <div className="service-illustration service-illustration-photo">
+                        <img
+                          alt={featuredByCategory[`featured-service-${service.durationMinutes}`].caption || `Foto del masaje de ${service.durationMinutes} minutos`}
+                          loading="lazy"
+                          src={apiImageUrl(featuredByCategory[`featured-service-${service.durationMinutes}`].imageUrl)}
+                        />
+                      </div>
+                    ) : (
+                      <div className="service-illustration" aria-hidden="true">
+                        <span className="service-orbit orbit-a" />
+                        <span className="service-orbit orbit-b" />
+                        <span className="service-sun" />
+                      </div>
+                    )}
+                    <h3>{presentation.name}</h3>
+                    <p>{presentation.summary}</p>
+                    <span className="service-detail">{presentation.detail}</span>
+                    <div className="service-bottom">
+                      <span>{service.priceArs > 0
+                        ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(service.priceArs)
+                        : 'Precio a consultar'}</span>
+                      <button aria-label={`Elegir ${presentation.name} y pedir turno`} onClick={() => openBooking(service)} type="button">
+                        Elegir este masaje <span aria-hidden="true">↗</span>
+                      </button>
                     </div>
-                  ) : (
-                    <div className="service-illustration" aria-hidden="true">
-                      <span className="service-orbit orbit-a" />
-                      <span className="service-orbit orbit-b" />
-                      <span className="service-sun" />
-                    </div>
-                  )}
-                  <h3>{service.name}</h3>
-                  <p>{service.durationMinutes === 30
-                    ? 'Un momento enfocado en las zonas que más necesitan soltar.'
-                    : 'Una experiencia completa para aflojar tensiones y descansar.'}</p>
-                  <span className="service-detail">{service.description}</span>
-                  <div className="service-bottom">
-                    <span>{service.priceArs > 0
-                      ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(service.priceArs)
-                      : 'Precio a consultar'}</span>
-                    <button aria-label={`Pedir turno para ${service.name}`} onClick={() => openBooking(service)} type="button">↗</button>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                )
+              })}
             </div>
-            {servicesError
-              ? <p className="price-note price-error" role="alert">{servicesError}</p>
-              : <p className="price-note">{services.length
-                ? 'Los valores se confirman por WhatsApp si todavía no fueron publicados.'
-                : 'Cargando servicios…'}</p>}
+            {servicesError && <p className="price-note price-error" role="alert">{servicesError}</p>}
           </div>
         </section>
 
