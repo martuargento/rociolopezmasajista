@@ -54,8 +54,8 @@ export default function ContentGallery({ type }) {
     return (
       <p className="content-state">
         {type === 'testimonial'
-          ? 'En esta sección comparto mensajes que me enviaron por WhatsApp y Facebook.'
-          : 'En esta galería comparto fotos de mi espacio, mis sesiones y mi formación profesional.'}
+          ? 'Los testimonios de WhatsApp y Facebook aparecerán acá cuando se carguen desde administración.'
+          : 'Las fotos del gabinete, las sesiones y la formación profesional aparecerán acá.'}
       </p>
     )
   }

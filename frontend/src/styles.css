@@ -36,16 +36,7 @@ button { cursor: pointer; }
   z-index: 3;
 }
 .brand { display: inline-flex; align-items: center; gap: 11px; }
-.brand-mark {
-  width: 39px;
-  height: 39px;
-  border: 1px solid var(--green);
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font: 23px var(--serif);
-  color: var(--green);
-}
+.brand-mark { display: block; width: 48px; height: 40px; flex: 0 0 auto; object-fit: contain; }
 .brand-copy { display: grid; gap: 3px; }
 .brand-copy strong { font: 17px var(--serif); letter-spacing: .01em; }
 .brand-copy small { color: var(--muted); font-size: 8px; letter-spacing: .2em; }
@@ -190,7 +181,7 @@ h2 { font-size: clamp(39px, 4.3vw, 57px); line-height: 1.08; margin-bottom: 0; }
 .orb-one { left: -76px; top: -110px; box-shadow: 0 0 0 28px rgba(220, 226, 214, .035), 0 0 0 56px rgba(220, 226, 214, .025); }
 .orb-two { right: -136px; bottom: -180px; width: 370px; height: 370px; }
 .site-footer { min-height: 90px; width: min(1240px, calc(100% - 72px)); margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-.footer-brand .brand-mark { width: 32px; height: 32px; font-size: 19px; }
+.footer-brand .brand-mark { width: 36px; height: 30px; }
 .footer-brand .brand-copy strong { font-size: 14px; }
 .footer-brand .brand-copy small { font-size: 7px; }
 .footer-address, .copyright { color: #83877d; font-size: 9px; }
