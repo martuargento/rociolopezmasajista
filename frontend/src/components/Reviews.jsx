@@ -189,7 +189,7 @@ export default function Reviews() {
 
   return (
     <section className="reviews-section section-wrap" id="opiniones">
-      <div className="section-label"><span>05</span> OPINIONES CON ESTRELLAS</div>
+      <div className="section-label"><span>06</span> OPINIONES CON ESTRELLAS</div>
       <div className="reviews-heading">
         <div>
           <h2>Unas palabras <em>de vos.</em></h2>

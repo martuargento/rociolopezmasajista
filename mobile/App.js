@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Animated,
-  Alert,
   FlatList,
   Image,
   Linking,
@@ -14,12 +13,12 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import AsyncStorage from '@react-native-async-storage/async-storage'
 import { StatusBar } from 'expo-status-bar'
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import * as ExpoLinking from 'expo-linking'
 import * as WebBrowser from 'expo-web-browser'
 import { GestureHandlerRootView, PinchGestureHandler, State } from 'react-native-gesture-handler'
+import Svg, { Path } from 'react-native-svg'
 import { WebView } from 'react-native-webview'
 import { isAuthConfigured, supabase } from './src/auth'
 import { apiImageUrl, apiRequest, trackEvent } from './src/api'
@@ -31,7 +30,6 @@ const adminUrl = 'https://rociolopezmasajista.netlify.app/admin'
 const publicSiteUrl = 'https://rociolopezmasajista.netlify.app'
 const authRedirectScheme = 'rocio-masajes'
 const reviewTermsVersion = '2026-12-03'
-const hiddenReviewsKey = 'rocio-hidden-review-ids'
 const timeOptions = Array.from({ length: 29 }, (_, index) => {
   const minutes = 7 * 60 + index * 30
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
@@ -41,6 +39,16 @@ const categoryLabels = {
   massage: 'Una sesión',
   certificate: 'Formación',
   general: 'Rocío López Masajes',
+}
+
+function getServicePresentation(service) {
+  if (service.slug === 'pausa-alivio') {
+    return {
+      name: 'Alivio en la espalda',
+      description: 'Media hora enfocada únicamente en la espalda para soltar contracturas.',
+    }
+  }
+  return { name: service.name, description: service.description }
 }
 
 function getAuthDisplayName(user) {
@@ -55,6 +63,25 @@ function getAuthDisplayName(user) {
 function getAuthProvider(user) {
   const provider = user?.app_metadata?.provider || user?.identities?.[0]?.provider
   return provider === 'google' ? 'Google' : provider === 'facebook' ? 'Facebook' : 'verificada'
+}
+
+function GoogleMark() {
+  return (
+    <Svg height={18} viewBox="0 0 120 120" width={18}>
+      <Path d="M117.6 61.36c0-4.25-.38-8.34-1.09-12.27H60v23.21h32.29c-1.39 7.5-5.62 13.85-11.97 18.11v15.05h19.39c11.35-10.45 17.89-25.83 17.89-44.1Z" fill="#4285F4" />
+      <Path d="M60 120c16.2 0 29.78-5.37 39.71-14.54L80.32 90.41c-5.37 3.6-12.25 5.73-20.32 5.73-15.63 0-28.85-10.56-33.57-24.74H6.38v15.55C16.25 106.55 36.55 120 60 120Z" fill="#34A853" />
+      <Path d="M26.43 71.4c-1.2-3.6-1.88-7.45-1.88-11.4s.68-7.8 1.88-11.4V33.05H6.38C2.32 41.15 0 50.32 0 60s2.32 18.85 6.38 26.95L26.43 71.4Z" fill="#FBBC05" />
+      <Path d="M60 23.86c8.81 0 16.72 3.03 22.94 8.98l17.21-17.21C89.75 5.95 76.17 0 60 0 36.55 0 16.25 13.45 6.38 33.05L26.43 48.6C31.15 34.42 44.37 23.86 60 23.86Z" fill="#EA4335" />
+    </Svg>
+  )
+}
+
+function FacebookMark() {
+  return (
+    <Svg height={18} viewBox="0 0 320 512" width={12}>
+      <Path d="M80 299.3V512h116V299.3h86.5l18-97.8H196v-34.6c0-51.7 20.3-71.5 72.7-71.5 16.3 0 29.4.4 37 1.2V7.9C291.4 4 256.4 0 236.2 0 129.3 0 80 50.5 80 159.4v42.1H14v97.8h66Z" fill="#1877F2" />
+    </Svg>
+  )
 }
 
 function ReviewAvatar({ displayName, avatarUrl }) {
@@ -89,9 +116,6 @@ export default function App() {
   const [reviewTermsAccepted, setReviewTermsAccepted] = useState(false)
   const [reviewMessage, setReviewMessage] = useState('')
   const [reviewSending, setReviewSending] = useState(false)
-  const [reportingReview, setReportingReview] = useState(null)
-  const [reportTarget, setReportTarget] = useState('content')
-  const [hiddenReviewIds, setHiddenReviewIds] = useState([])
   const [authUser, setAuthUser] = useState(null)
   const [authMessage, setAuthMessage] = useState('')
   const [authLoading, setAuthLoading] = useState(false)
@@ -138,18 +162,6 @@ export default function App() {
       active = false
       subscription.unsubscribe()
     }
-  }, [])
-
-  useEffect(() => {
-    let active = true
-    AsyncStorage.getItem(hiddenReviewsKey)
-      .then((value) => {
-        if (!active || !value) return
-        const parsed = JSON.parse(value)
-        if (Array.isArray(parsed)) setHiddenReviewIds(parsed.filter(Number.isInteger))
-      })
-      .catch((error) => console.error('No se pudieron cargar las opiniones ocultas:', error))
-    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -355,7 +367,7 @@ export default function App() {
     }).format(time)
     const lines = [
       'Hola Rocío, quisiera consultar por un turno:',
-      `• Servicio: ${selected.name} (${selected.durationMinutes} min)`,
+      `• Servicio: ${getServicePresentation(selected).name} (${selected.durationMinutes} min)`,
       selected.priceArs > 0
         ? `• Precio publicado: ${new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(selected.priceArs)}`
         : '• Precio: a confirmar',
@@ -421,56 +433,6 @@ export default function App() {
     }
   }
 
-  async function reportReview(review, reason, target) {
-    try {
-      let token
-      if (supabase) {
-        const { data, error } = await supabase.auth.getSession()
-        if (error) throw error
-        token = data.session?.access_token
-      }
-      await apiRequest(`/api/reviews/${review.id}/report`, {
-        method: 'POST',
-        token,
-        body: { reason, target },
-      })
-      setReportingReview(null)
-      Alert.alert('Denuncia enviada', 'Gracias. Rocío revisará esta opinión.')
-    } catch (error) {
-      Alert.alert('No se pudo enviar', error.message)
-    }
-  }
-
-  function promptReviewReport(review) {
-    setReportTarget('content')
-    setReportingReview(review)
-  }
-
-  async function blockReview(review) {
-    if (review.isOwn) return
-    if (authUser && supabase) {
-      try {
-        const { data, error } = await supabase.auth.getSession()
-        if (error) throw error
-        const token = data.session?.access_token
-        if (!token) throw new Error('Tu sesión venció. Volvé a iniciar sesión.')
-        await apiRequest(`/api/reviews/${review.id}/block`, { method: 'POST', token })
-        setReviews(await apiRequest('/api/reviews', { token }))
-      } catch (error) {
-        Alert.alert('No se pudo bloquear', error.message)
-      }
-      return
-    }
-
-    const updated = [...new Set([...hiddenReviewIds, review.id])]
-    try {
-      await AsyncStorage.setItem(hiddenReviewsKey, JSON.stringify(updated))
-      setHiddenReviewIds(updated)
-    } catch (error) {
-      Alert.alert('No se pudo ocultar', 'Intentá nuevamente más tarde.')
-    }
-  }
-
   const activeImage = imageViewer?.items[imageViewer.index] || null
   const authDisplayName = authUser ? getAuthDisplayName(authUser) : ''
   const authAvatarUrl = authUser?.user_metadata?.avatar_url || authUser?.user_metadata?.picture || ''
@@ -511,7 +473,7 @@ export default function App() {
                     onPress={() => signInWithProvider('google')}
                     style={[styles.authButton, authLoading && styles.buttonDisabled]}
                   >
-                    <Text style={styles.googleMark}>G</Text>
+                    <GoogleMark />
                     <Text style={styles.authButtonText}>{authLoading ? 'Conectando…' : 'Continuar con Google'}</Text>
                   </Pressable>
                   <Pressable
@@ -521,7 +483,7 @@ export default function App() {
                     onPress={() => signInWithProvider('facebook')}
                     style={[styles.authButton, authLoading && styles.buttonDisabled]}
                   >
-                    <Text style={styles.facebookMark}>f</Text>
+                    <FacebookMark />
                     <Text style={styles.authButtonText}>{authLoading ? 'Conectando…' : 'Continuar con Facebook'}</Text>
                   </Pressable>
                 </View>
@@ -590,6 +552,7 @@ export default function App() {
           {!!servicesError && <Text accessibilityRole="alert" style={styles.error}>{servicesError}</Text>}
           {services.map((service) => {
             const active = selected?.id === service.id
+            const presentation = getServicePresentation(service)
             return (
               <Pressable
                 accessibilityRole="button"
@@ -599,10 +562,10 @@ export default function App() {
                 style={[styles.service, active && styles.serviceActive]}
               >
                 <View style={styles.serviceHeader}>
-                  <Text style={styles.serviceName}>{service.name}</Text>
+                  <Text style={styles.serviceName}>{presentation.name}</Text>
                   <Text style={styles.serviceDuration}>{service.durationMinutes} min</Text>
                 </View>
-                <Text style={styles.serviceDetail}>{service.description}</Text>
+                <Text style={styles.serviceDetail}>{presentation.description}</Text>
                 <Text style={styles.price}>{service.priceArs > 0
                   ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(service.priceArs)
                   : 'Precio a consultar'}</Text>
@@ -750,13 +713,13 @@ export default function App() {
                 <Text style={styles.reviewLoginText}>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</Text>
                 {supabase ? (
                   <View style={styles.reviewLoginButtons}>
-                    <Pressable accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('google')} style={styles.authButton}>
-                      <Text style={styles.googleMark}>G</Text>
-                      <Text style={styles.authButtonText}>Google</Text>
+                    <Pressable accessibilityLabel="Continuar con Google" accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('google')} style={[styles.authButton, styles.reviewProviderButton]}>
+                      <GoogleMark />
+                      <Text style={styles.authButtonText}>Continuar con Google</Text>
                     </Pressable>
-                    <Pressable accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('facebook')} style={styles.authButton}>
-                      <Text style={styles.facebookMark}>f</Text>
-                      <Text style={styles.authButtonText}>Facebook</Text>
+                    <Pressable accessibilityLabel="Continuar con Facebook" accessibilityRole="button" disabled={authLoading} onPress={() => signInWithProvider('facebook')} style={[styles.authButton, styles.reviewProviderButton]}>
+                      <FacebookMark />
+                      <Text style={styles.authButtonText}>Continuar con Facebook</Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -792,7 +755,7 @@ export default function App() {
             <Text style={styles.buttonText}>{reviewSending ? 'Enviando…' : 'Publicar opinión'}</Text>
           </Pressable>
           <View style={styles.reviewList}>
-            {reviews.filter((review) => !hiddenReviewIds.includes(review.id)).map((review) => (
+            {reviews.map((review) => (
               <View key={review.id} style={styles.reviewCard}>
                 <Text style={styles.reviewStars}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</Text>
                 {!!review.comment && <Text style={styles.reviewText}>{review.comment}</Text>}
@@ -803,21 +766,9 @@ export default function App() {
                     {review.authenticatedAccount && <Text style={styles.reviewAccountProvider}>Cuenta de {review.authProvider === 'google' ? 'Google' : review.authProvider === 'facebook' ? 'Facebook' : 'usuario verificado'}</Text>}
                   </View>
                 </View>
-                {!review.isOwn && (
-                  <View style={styles.reviewTools}>
-                    <Pressable accessibilityRole="button" onPress={() => promptReviewReport(review)} style={styles.reviewToolButton}>
-                      <Text style={styles.reviewToolText}>Denunciar</Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" onPress={() => { void blockReview(review) }} style={styles.reviewToolButton}>
-                      <Text style={styles.reviewToolText}>
-                        {authUser && review.authorLinked ? 'Bloquear autor' : 'Ocultar opinión'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
               </View>
             ))}
-            {reviews.filter((review) => !hiddenReviewIds.includes(review.id)).length === 0 && !contentError && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
+            {reviews.length === 0 && !contentError && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
           </View>
         </View>
 
@@ -869,55 +820,6 @@ export default function App() {
             style={styles.adminWebView}
           />
         </SafeAreaView>
-      </Modal>
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setReportingReview(null)}
-        transparent
-        visible={Boolean(reportingReview)}
-      >
-        <View style={styles.timePickerBackdrop}>
-          <View style={styles.reportDialog}>
-            <Text style={styles.timePickerTitle}>Reportar opinión</Text>
-            <Text style={styles.timePickerNote}>Elegí el motivo que mejor describe el problema.</Text>
-            {reportingReview?.authorLinked && (
-              <View style={styles.reportTargets}>
-                {[
-                  ['content', 'Contenido'],
-                  ['user', 'Autor'],
-                ].map(([target, label]) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: reportTarget === target }}
-                    key={target}
-                    onPress={() => setReportTarget(target)}
-                    style={[styles.reportTarget, reportTarget === target && styles.reportTargetActive]}
-                  >
-                    <Text style={styles.timeOptionText}>{label}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-            {[
-              ['privacy', 'Datos personales'],
-              ['harassment', 'Acoso o contenido ofensivo'],
-              ['spam', 'Spam'],
-              ['other', 'Otro motivo'],
-            ].map(([reason, label]) => (
-              <Pressable
-                accessibilityRole="button"
-                key={reason}
-                onPress={() => { void reportReview(reportingReview, reason, reportTarget) }}
-                style={styles.reportOption}
-              >
-                <Text style={styles.timeOptionText}>{label}</Text>
-              </Pressable>
-            ))}
-            <Pressable accessibilityRole="button" onPress={() => setReportingReview(null)} style={styles.timePickerCancel}>
-              <Text style={styles.timePickerCancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
       </Modal>
       <Modal
         animationType="fade"
@@ -1052,9 +954,8 @@ const styles = StyleSheet.create({
   adminEntryText: { color: '#496552', fontSize: 10, fontWeight: '600' },
   authButtons: { gap: 8, marginTop: 12 },
   authButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6' },
-  authButtonText: { color: '#34443a', fontSize: 11, fontWeight: '600' },
-  googleMark: { color: '#4285f4', fontSize: 17, fontWeight: '700' },
-  facebookMark: { color: '#1877f2', fontSize: 19, fontWeight: '700' },
+  authButtonText: { color: '#34443a', fontSize: 11, fontWeight: '600', flexShrink: 1 },
+  reviewProviderButton: { flex: 1, paddingHorizontal: 7 },
   authFootnote: { color: '#858a80', fontSize: 10, lineHeight: 15, marginTop: 14, textAlign: 'center' },
   accountAction: { alignSelf: 'center', padding: 10, marginTop: 7 },
   accountActionText: { color: '#72796f', fontSize: 10, textDecorationLine: 'underline' },
@@ -1136,7 +1037,7 @@ const styles = StyleSheet.create({
   reviewSignOutText: { color: '#6d786e', fontSize: 9, textDecorationLine: 'underline' },
   reviewLogin: { gap: 8, padding: 10, backgroundColor: '#fffdf8' },
   reviewLoginText: { color: '#657166', fontSize: 10, lineHeight: 15 },
-  reviewLoginButtons: { flexDirection: 'row', gap: 8 },
+  reviewLoginButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   reviewLoginUnavailable: { color: '#83897e', fontSize: 9, lineHeight: 14 },
   reviewTerms: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 16 },
   reviewTermsCheck: { width: 18, height: 18, borderWidth: 1, borderColor: '#9da99c', color: '#496552', textAlign: 'center', fontSize: 13 },
@@ -1147,9 +1048,6 @@ const styles = StyleSheet.create({
   reviewStars: { color: '#ba8056', fontSize: 12, letterSpacing: 2 },
   reviewText: { color: '#4c594f', fontSize: 12, lineHeight: 18, marginTop: 8 },
   reviewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
-  reviewTools: { flexDirection: 'row', gap: 16, marginTop: 12 },
-  reviewToolButton: { paddingVertical: 5 },
-  reviewToolText: { color: '#68756b', fontSize: 9, textDecorationLine: 'underline' },
   reviewName: { color: '#506052', fontSize: 10 },
   address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: '#e9e9dd' },
   addressText: { color: '#68736a', fontSize: 12, lineHeight: 20, marginTop: 8 },
@@ -1162,9 +1060,4 @@ const styles = StyleSheet.create({
   footer: { color: '#83877d', fontSize: 9, textAlign: 'center', marginTop: 27 },
   privacyNote: { color: '#8a8e84', fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
   legalLinks: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 8 },
-  reportDialog: { width: '100%', maxWidth: 400, padding: 20, backgroundColor: '#f6f3eb' },
-  reportTargets: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  reportTarget: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fffdf8' },
-  reportTargetActive: { borderColor: '#496552', backgroundColor: '#e9e9dd' },
-  reportOption: { minHeight: 42, justifyContent: 'center', marginTop: 9, paddingHorizontal: 12, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fffdf8' },
 })
