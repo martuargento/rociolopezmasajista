@@ -3,69 +3,7 @@ import { apiRequest, trackEvent } from '../api'
 import { supabase } from '../auth'
 
 const reviewLoginReturnKey = 'rocio-review-login-return'
-const hiddenReviewsKey = 'rocio-hidden-review-ids'
 const reviewTermsVersion = '2026-12-01'
-
-function ReviewReportForm({ review, token }) {
-  const [target, setTarget] = useState('content')
-  const [reason, setReason] = useState('other')
-  const [details, setDetails] = useState('')
-  const [sending, setSending] = useState(false)
-  const [message, setMessage] = useState('')
-
-  async function submit(event) {
-    event.preventDefault()
-    setSending(true)
-    setMessage('')
-    try {
-      await apiRequest(`/api/reviews/${review.id}/report`, {
-        method: 'POST',
-        token,
-        body: { target, reason, details },
-      })
-      setMessage('Gracias. Rocío revisará la denuncia.')
-      setDetails('')
-    } catch (error) {
-      setMessage(error.message)
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return (
-    <details className="review-report">
-      <summary>Reportar</summary>
-      <form onSubmit={submit}>
-        {review.authorLinked && (
-          <label>
-            Qué querés denunciar
-            <select onChange={(event) => setTarget(event.target.value)} value={target}>
-              <option value="content">El contenido</option>
-              <option value="user">El autor</option>
-            </select>
-          </label>
-        )}
-        <label>
-          Motivo
-          <select onChange={(event) => setReason(event.target.value)} value={reason}>
-            <option value="privacy">Datos personales</option>
-            <option value="harassment">Acoso o contenido ofensivo</option>
-            <option value="spam">Spam</option>
-            <option value="other">Otro motivo</option>
-          </select>
-        </label>
-        <label>
-          Detalle <span className="optional">(opcional)</span>
-          <textarea maxLength="500" onChange={(event) => setDetails(event.target.value)} rows="2" value={details} />
-        </label>
-        {message && <small aria-live="polite">{message}</small>}
-        <button className="review-tool-button" disabled={sending} type="submit">
-          {sending ? 'Enviando…' : 'Enviar denuncia'}
-        </button>
-      </form>
-    </details>
-  )
-}
 
 function StarRating({ rating, label }) {
   return (
@@ -119,7 +57,6 @@ export default function Reviews() {
   const [session, setSession] = useState(null)
   const [authReady, setAuthReady] = useState(!supabase)
   const [termsAccepted, setTermsAccepted] = useState(false)
-  const [hiddenReviewIds, setHiddenReviewIds] = useState([])
   const [displayName, setDisplayName] = useState('')
   const [comment, setComment] = useState('')
   const [rating, setRating] = useState(5)
@@ -129,15 +66,6 @@ export default function Reviews() {
   const [error, setError] = useState('')
   const [authError, setAuthError] = useState('')
   const [notice, setNotice] = useState('')
-
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(hiddenReviewsKey) || '[]')
-      if (Array.isArray(saved)) setHiddenReviewIds(saved.filter(Number.isInteger))
-    } catch (storageError) {
-      console.error('No se pudieron leer las opiniones ocultas en este dispositivo:', storageError)
-    }
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -252,35 +180,8 @@ export default function Reviews() {
     }
   }
 
-  async function blockReview(review) {
-    if (review.isOwn) return
-    if (session?.access_token) {
-      try {
-        await apiRequest(`/api/reviews/${review.id}/block`, {
-          method: 'POST',
-          token: session.access_token,
-        })
-        setReviews(await apiRequest('/api/reviews', { token: session.access_token }))
-        setNotice('Se ocultaron las opiniones de ese autor para tu cuenta.')
-      } catch (blockError) {
-        setError(blockError.message)
-      }
-      return
-    }
-
-    const updated = [...new Set([...hiddenReviewIds, review.id])]
-    try {
-      window.localStorage.setItem(hiddenReviewsKey, JSON.stringify(updated))
-      setHiddenReviewIds(updated)
-    } catch (storageError) {
-      console.error('No se pudo guardar la opinión oculta:', storageError)
-      setError('No se pudo ocultar la opinión en este dispositivo.')
-    }
-  }
-
-  const visibleReviews = reviews.filter((review) => !hiddenReviewIds.includes(review.id))
-  const average = visibleReviews.length
-    ? (visibleReviews.reduce((sum, review) => sum + review.rating, 0) / visibleReviews.length).toFixed(1)
+  const average = reviews.length
+    ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
     : null
   const signedInProfile = session ? getProfile(session.user) : null
 
@@ -290,7 +191,7 @@ export default function Reviews() {
       <div className="reviews-heading">
         <div>
           <h2>Unas palabras <em>de vos.</em></h2>
-          {average && <p className="review-average"><StarRating rating={Math.round(Number(average))} /> {average} · {visibleReviews.length} opiniones</p>}
+          {average && <p className="review-average"><StarRating rating={Math.round(Number(average))} /> {average} · {reviews.length} opiniones</p>}
         </div>
         <p>Si ya compartiste un momento con Rocío, contanos cómo fue tu experiencia.</p>
       </div>
@@ -363,10 +264,10 @@ export default function Reviews() {
         <div aria-live="polite" className="review-list">
           {loading && <p className="content-state">Cargando opiniones…</p>}
           {!loading && error && <p className="content-state content-error">No se pudieron cargar las opiniones.</p>}
-          {!loading && !error && visibleReviews.length === 0 && (
+          {!loading && !error && reviews.length === 0 && (
             <p className="content-state">Todavía no hay opiniones publicadas. Si querés, podés ser la primera.</p>
           )}
-          {visibleReviews.map((review) => (
+          {reviews.map((review) => (
             <article className="review-card" key={review.id}>
               <StarRating rating={review.rating} />
               {review.comment && <p>{review.comment}</p>}
@@ -382,14 +283,6 @@ export default function Reviews() {
                   {new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium' }).format(new Date(review.createdAt))}
                 </time>
               </div>
-              {!review.isOwn && (
-                <div className="review-tools">
-                  <ReviewReportForm review={review} token={session?.access_token} />
-                  <button className="review-tool-button" onClick={() => blockReview(review)} type="button">
-                    {session?.access_token && review.authorLinked ? 'Bloquear autor' : 'Ocultar opinión'}
-                  </button>
-                </div>
-              )}
             </article>
           ))}
         </div>

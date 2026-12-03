@@ -343,14 +343,6 @@ h2 { font-size: clamp(39px, 4.3vw, 57px); line-height: 1.08; margin-bottom: 0; }
 .review-terms { display: flex !important; grid-template-columns: auto 1fr; align-items: start; gap: 8px !important; color: #657166 !important; font-size: 9px !important; line-height: 1.55; }
 .review-terms input { width: 14px; height: 14px; margin: 1px 0 0; accent-color: #496552; }
 .review-terms a, .legal-page a { color: #496552; text-decoration: underline; }
-.review-tools { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
-.review-tool-button { border: 0; padding: 4px 0; background: transparent; color: #68756b; cursor: pointer; font-size: 9px; text-decoration: underline; }
-.review-tool-button:disabled { cursor: not-allowed; opacity: .55; }
-.review-report summary { color: #68756b; cursor: pointer; font-size: 9px; text-decoration: underline; }
-.review-report form { display: grid; gap: 8px; width: min(100%, 290px); margin-top: 9px; padding: 10px; background: #f5f4ed; }
-.review-report label { display: grid; gap: 4px; color: #536258; font-size: 9px; }
-.review-report select, .review-report textarea { border: 1px solid #d6d9cd; padding: 7px; background: #fffdf8; color: var(--ink); font: inherit; }
-.review-report small { color: #657166; line-height: 1.5; }
 .footer-legal { display: flex; flex-wrap: wrap; gap: 12px; color: #72796f; font-size: 9px; }
 .footer-legal a { color: inherit; text-decoration: underline; }
 .legal-page { width: min(100% - 36px, 760px); margin: 0 auto; padding: 34px 0 70px; color: #45554a; }
