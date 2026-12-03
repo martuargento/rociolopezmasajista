@@ -1,26 +1,26 @@
-const resendEndpoint = 'https://api.resend.com/emails'
+const urlApiResend = 'https://api.resend.com/emails'
 
-async function sendReviewNotification(opinion) {
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.REVIEW_NOTIFICATION_FROM
-  const recipients = (process.env.REVIEW_NOTIFICATION_TO || '')
+async function enviarAvisoOpinion(opinion) {
+  const claveApi = process.env.RESEND_API_KEY
+  const remitente = process.env.REVIEW_NOTIFICATION_FROM
+  const destinatarios = (process.env.REVIEW_NOTIFICATION_TO || '')
     .split(',')
-    .map((email) => email.trim())
+    .map((correo) => correo.trim())
     .filter(Boolean)
 
-  if (!apiKey || !from || recipients.length < 2) {
+  if (!claveApi || !remitente || destinatarios.length < 2) {
     throw new Error('Faltan RESEND_API_KEY, REVIEW_NOTIFICATION_FROM o los dos destinatarios de REVIEW_NOTIFICATION_TO.')
   }
 
-  const response = await fetch(resendEndpoint, {
+  const respuesta = await fetch(urlApiResend, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      Authorization: `Bearer ${claveApi}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      from,
-      to: recipients,
+      from: remitente,
+      to: destinatarios,
       subject: `Nueva opinión (${opinion.calificacion}/5)`,
       text: [
         'Se publicó una nueva opinión en Rocío López Masajes.',
@@ -33,10 +33,10 @@ async function sendReviewNotification(opinion) {
     }),
   })
 
-  if (!response.ok) {
-    const details = (await response.text()).slice(0, 500)
-    throw new Error(`Resend respondió HTTP ${response.status}: ${details}`)
+  if (!respuesta.ok) {
+    const detalles = (await respuesta.text()).slice(0, 500)
+    throw new Error(`Resend respondió HTTP ${respuesta.status}: ${detalles}`)
   }
 }
 
-module.exports = { sendReviewNotification }
+module.exports = { enviarAvisoOpinion }

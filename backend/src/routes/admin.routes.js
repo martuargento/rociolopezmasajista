@@ -1,56 +1,63 @@
 const express = require('express')
 const asyncHandler = require('../middleware/asyncHandler')
-const auth = require('../middleware/auth')
+const requerirAdmin = require('../middleware/auth.middleware')
 const prisma = require('../lib/prisma')
-const content = require('../controllers/content.controller')
-const publicController = require('../controllers/public.controller')
-const { toApiAdministrator, toApiService } = require('../lib/apiSerializers')
-const { upload } = require('../middleware/upload')
+const contenido = require('../controllers/contenido.controller')
+const opiniones = require('../controllers/opiniones.controller')
+const servicios = require('../controllers/servicios.controller')
+const analiticas = require('../controllers/analiticas.controller')
+const { serializarAdministradorApi, serializarServicioApi } = require('../lib/serializadoresApi')
+const { subidaImagenes } = require('../middleware/cargaImagenes.middleware')
 
 const router = express.Router()
 
-router.use(auth)
+router.use(requerirAdmin)
 
 router.get('/me', asyncHandler(async (req, res) => {
-  const admin = await prisma.administrador.findUnique({
-    where: { id: req.adminId },
+  const administrador = await prisma.administrador.findUnique({
+    where: { id: req.idAdministrador },
     select: { id: true, usuario: true },
   })
-  if (!admin) {
+  if (!administrador) {
     res.status(401).json({ error: 'La cuenta administrativa ya no está disponible.' })
     return
   }
-  res.json(toApiAdministrator(admin))
+  res.json(serializarAdministradorApi(administrador))
 }))
 
-router.get('/summary', asyncHandler(async (req, res) => {
-  const [reviews, hiddenReviews, galleryItems, testimonials] = await Promise.all([
+router.get('/resumen', asyncHandler(async (req, res) => {
+  const [opiniones, opinionesOcultas, imagenesGaleria, testimonios] = await Promise.all([
     prisma.opinion.count(),
     prisma.opinion.count({ where: { oculta: true } }),
-    prisma.imagen.count({ where: { tipo: 'gallery' } }),
-    prisma.imagen.count({ where: { tipo: 'testimonial' } }),
+    prisma.imagen.count({ where: { tipo: 'galeria' } }),
+    prisma.imagen.count({ where: { tipo: 'testimonio' } }),
   ])
-  res.json({ reviews, hiddenReviews, galleryItems, testimonials })
+  res.json({
+    reviews: opiniones,
+    hiddenReviews: opinionesOcultas,
+    galleryItems: imagenesGaleria,
+    testimonials,
+  })
 }))
 
 router.get('/services', asyncHandler(async (req, res) => {
-  const services = await prisma.servicio.findMany({ orderBy: { orden: 'asc' } })
-  res.json(services.map(toApiService))
+  const servicios = await prisma.servicio.findMany({ orderBy: { orden: 'asc' } })
+  res.json(servicios.map(serializarServicioApi))
 }))
-router.patch('/services/:id', asyncHandler(publicController.updateService))
+router.patch('/services/:id', asyncHandler(servicios.actualizarServicio))
 
-router.get('/reviews', asyncHandler(publicController.listAdminReviews))
-router.patch('/reviews/:id', asyncHandler(publicController.setReviewVisibility))
-router.delete('/reviews/:id', asyncHandler(publicController.deleteReview))
-router.get('/review-reports', asyncHandler(publicController.listReviewReports))
-router.patch('/review-reports/:id', asyncHandler(publicController.resolveReviewReport))
+router.get('/opiniones', asyncHandler(opiniones.listarOpinionesAdmin))
+router.patch('/opiniones/:id', asyncHandler(opiniones.cambiarVisibilidadOpinion))
+router.delete('/opiniones/:id', asyncHandler(opiniones.eliminarOpinion))
+router.get('/denuncias-opiniones', asyncHandler(opiniones.listarDenunciasOpinion))
+router.patch('/denuncias-opiniones/:id', asyncHandler(opiniones.resolverDenunciaOpinion))
 
-router.get('/content', asyncHandler(content.listAdmin))
-router.post('/content', upload.single('image'), asyncHandler(content.create))
-router.patch('/content/order', asyncHandler(content.reorder))
-router.patch('/content/:id', asyncHandler(content.update))
-router.delete('/content/:id', asyncHandler(content.remove))
+router.get('/contenido', asyncHandler(contenido.listarContenidoAdmin))
+router.post('/contenido', subidaImagenes.single('image'), asyncHandler(contenido.crearContenido))
+router.patch('/contenido/orden', asyncHandler(contenido.reordenarContenido))
+router.patch('/contenido/:id', asyncHandler(contenido.actualizarContenido))
+router.delete('/contenido/:id', asyncHandler(contenido.eliminarContenido))
 
-router.get('/analytics', asyncHandler(publicController.getMetrics))
+router.get('/analytics', asyncHandler(analiticas.obtenerMetricas))
 
 module.exports = router

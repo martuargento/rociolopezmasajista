@@ -1,8 +1,8 @@
-function toApiAdministrator(administrador) {
+function serializarAdministradorApi(administrador) {
   return { id: administrador.id, username: administrador.usuario }
 }
 
-function toApiService(servicio) {
+function serializarServicioApi(servicio) {
   return {
     id: servicio.id,
     slug: servicio.slug,
@@ -17,7 +17,7 @@ function toApiService(servicio) {
   }
 }
 
-function toApiReview(opinion, viewerUserId) {
+function serializarOpinionApi(opinion, idUsuarioVisualizador) {
   return {
     id: opinion.id,
     displayName: opinion.nombreVisible,
@@ -27,14 +27,14 @@ function toApiReview(opinion, viewerUserId) {
     authProvider: opinion.proveedorAutenticacion,
     authenticatedAccount: opinion.cuentaAutenticada,
     authorLinked: Boolean(opinion.authUserId),
-    isOwn: Boolean(viewerUserId && opinion.authUserId === viewerUserId),
+    isOwn: Boolean(idUsuarioVisualizador && opinion.authUserId === idUsuarioVisualizador),
     hidden: opinion.oculta,
     createdAt: opinion.creadoEn,
     updatedAt: opinion.actualizadoEn,
   }
 }
 
-function toApiGalleryItem(elemento) {
+function serializarImagenApi(elemento) {
   return {
     id: elemento.id,
     type: elemento.tipo,
@@ -51,8 +51,8 @@ function toApiGalleryItem(elemento) {
 }
 
 module.exports = {
-  toApiAdministrator,
-  toApiGalleryItem,
-  toApiReview,
-  toApiService,
+  serializarAdministradorApi,
+  serializarImagenApi,
+  serializarOpinionApi,
+  serializarServicioApi,
 }

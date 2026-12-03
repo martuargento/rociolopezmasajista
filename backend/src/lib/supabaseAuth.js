@@ -2,72 +2,77 @@ const { createClient } = require('@supabase/supabase-js')
 
 let supabase
 
-function authError(statusCode, message) {
-  const error = new Error(message)
+function errorAutenticacion(statusCode, mensaje) {
+  const error = new Error(mensaje)
   error.statusCode = statusCode
   return error
 }
 
-function getSupabase() {
-  const url = process.env.SUPABASE_URL
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !serviceRoleKey) {
-    throw authError(503, 'La verificación de cuentas sociales no está configurada.')
+function obtenerClienteSupabase() {
+  const urlSupabase = process.env.SUPABASE_URL
+  const claveRolServicio = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!urlSupabase || !claveRolServicio) {
+    throw errorAutenticacion(503, 'La verificación de cuentas sociales no está configurada.')
   }
 
   if (!supabase) {
-    supabase = createClient(url, serviceRoleKey, {
+    supabase = createClient(urlSupabase, claveRolServicio, {
       auth: { autoRefreshToken: false, persistSession: false },
     })
   }
   return supabase
 }
 
-async function getReviewIdentity(authorization) {
-  if (!authorization) return null
+async function obtenerIdentidadOpinion(encabezadoAutorizacion) {
+  if (!encabezadoAutorizacion) return null
 
-  const match = /^Bearer\s+([^\s]+)$/i.exec(authorization.trim())
-  if (!match) {
-    throw authError(401, 'La sesión no es válida. Volvé a iniciar sesión.')
+  const coincidencia = /^Bearer\s+([^\s]+)$/i.exec(encabezadoAutorizacion.trim())
+  if (!coincidencia) {
+    throw errorAutenticacion(401, 'La sesión no es válida. Volvé a iniciar sesión.')
   }
 
-  const { data, error } = await getSupabase().auth.getUser(match[1])
-  if (error || !data?.user) {
-    throw authError(401, 'La sesión no es válida o venció. Volvé a iniciar sesión.')
+  const { data: datosRespuesta, error } = await obtenerClienteSupabase().auth.getUser(coincidencia[1])
+  if (error || !datosRespuesta?.user) {
+    throw errorAutenticacion(401, 'La sesión no es válida o venció. Volvé a iniciar sesión.')
   }
 
-  const user = data.user
-  const provider = user.app_metadata?.provider
-    || user.identities?.find((identity) => identity.provider)?.provider
-  if (provider !== 'google' && provider !== 'facebook') {
-    throw authError(403, 'Usá una cuenta de Google o Facebook para publicar con perfil.')
+  const usuario = datosRespuesta.user
+  const proveedor = usuario.app_metadata?.provider
+    || usuario.identities?.find((identidad) => identidad.provider)?.provider
+  if (proveedor !== 'google' && proveedor !== 'facebook') {
+    throw errorAutenticacion(403, 'Usá una cuenta de Google o Facebook para publicar con perfil.')
   }
 
-  const metadata = user.user_metadata || {}
-  const candidateName = [
-    metadata.full_name,
-    metadata.name,
-    metadata.preferred_username,
-    metadata.user_name,
+  const metadatos = usuario.user_metadata || {}
+  const nombreCandidato = [
+    metadatos.full_name,
+    metadatos.name,
+    metadatos.preferred_username,
+    metadatos.user_name,
   ].find((value) => typeof value === 'string' && value.trim())
-  const displayName = (candidateName || `Cuenta ${provider === 'google' ? 'Google' : 'Facebook'}`)
+  const nombreVisible = (nombreCandidato || `Cuenta ${proveedor === 'google' ? 'Google' : 'Facebook'}`)
     .trim()
     .slice(0, 80)
-  const candidateAvatar = metadata.avatar_url || metadata.picture
-  let avatarUrl = null
-  if (typeof candidateAvatar === 'string' && URL.canParse(candidateAvatar)) {
-    const parsedUrl = new URL(candidateAvatar)
-    if (parsedUrl.protocol === 'https:') avatarUrl = parsedUrl.href
+  const avatarCandidato = metadatos.avatar_url || metadatos.picture
+  let urlAvatar = null
+  if (typeof avatarCandidato === 'string' && URL.canParse(avatarCandidato)) {
+    const urlAnalizada = new URL(avatarCandidato)
+    if (urlAnalizada.protocol === 'https:') urlAvatar = urlAnalizada.href
   }
 
-  return { userId: user.id, displayName, avatarUrl, provider }
+  return {
+    userId: usuario.id,
+    displayName: nombreVisible,
+    avatarUrl: urlAvatar,
+    provider: proveedor,
+  }
 }
 
-async function deleteSupabaseUser(userId) {
-  const { error } = await getSupabase().auth.admin.deleteUser(userId)
+async function eliminarUsuarioSupabase(idUsuario) {
+  const { error } = await obtenerClienteSupabase().auth.admin.deleteUser(idUsuario)
   if (error) {
-    throw authError(502, 'No se pudo eliminar la cuenta social. Intentá nuevamente.')
+    throw errorAutenticacion(502, 'No se pudo eliminar la cuenta social. Intentá nuevamente.')
   }
 }
 
-module.exports = { deleteSupabaseUser, getReviewIdentity }
+module.exports = { eliminarUsuarioSupabase, obtenerIdentidadOpinion }

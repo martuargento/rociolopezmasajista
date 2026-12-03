@@ -4,6 +4,33 @@ Proyecto multiplataforma organizado en `frontend/` (React/Vite), `mobile/`
 (Expo/React Native) y `backend/` (Express/Prisma). La API usa PostgreSQL en
 Supabase y Supabase Storage para las imágenes en producción.
 
+## Organización del código
+
+- `backend/src/`: `config`, `controllers`, `lib`, `middleware` y `routes`.
+  Los controladores y rutas de servicios, opiniones, contenido y analíticas se
+  organizan por responsabilidad; `backend/prisma/` contiene el esquema, las
+  migraciones y el seed.
+- `frontend/src/api/`: cliente HTTP y configuración de Supabase Auth.
+- `frontend/src/components/`: componentes reutilizables, como galería,
+  opiniones y solicitud de turno.
+- `frontend/src/pages/`: inicio, administración y páginas legales.
+- `frontend/src/utils/`: presentación de servicios y enlaces de WhatsApp.
+- `mobile/src/api/`: cliente HTTP y configuración de autenticación.
+- `mobile/src/components/`: iconos sociales y avatar de opinión.
+- `mobile/src/context/`: estado y acciones de autenticación compartidos.
+- `mobile/src/screens/`: pantalla principal de la app.
+- `mobile/src/utils/`: presentación, etiquetas y configuración de la app.
+
+La app móvil es una experiencia de una sola pantalla, por eso no necesita una
+carpeta de navegación. Los nombres de campos y rutas de la API se mantienen para
+no cambiar el contrato compartido entre web, app y backend.
+
+En el código propio, los nombres de dominio y las funciones de negocio se
+escriben en español, siguiendo el patrón de los controladores de los proyectos
+modelo. Se conservan los términos habituales del ecosistema y los nombres
+exigidos por contratos externos (Express, Prisma, Supabase, API y JSON); en esos
+límites se usan alias locales en español sin cambiar las claves externas.
+
 ## Funcionalidad implementada
 
 - Web y app Android consultan los mismos servicios, precios, fotos, testimonios

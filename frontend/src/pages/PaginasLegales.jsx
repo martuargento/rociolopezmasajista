@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react'
-import { apiRequest } from './api'
-import { supabase } from './auth'
+import { solicitarApi } from '../api/client'
+import { supabase } from '../api/auth'
 
-const contactEmail = 'martinalejandronuniez@gmail.com'
-const reviewTermsVersion = '2026-12-03'
+const correoContacto = 'martinalejandronuniez@gmail.com'
+const versionTerminosOpiniones = '2026-12-03'
 
-function LegalLayout({ title, children }) {
+function DisposicionLegal({ title: titulo, children }) {
   return (
     <main className="legal-page">
       <a className="legal-back" href="/">← Volver a Rocío López Masajes</a>
       <span className="eyebrow">ROCÍO LÓPEZ · MASAJES & BIENESTAR</span>
-      <h1>{title}</h1>
+      <h1>{titulo}</h1>
       <p className="legal-updated">Actualizado el 3 de diciembre de 2026</p>
       <div className="legal-content">{children}</div>
-      <a className="legal-contact" href={`mailto:${contactEmail}`}>Consultas de privacidad: {contactEmail}</a>
+      <a className="legal-contact" href={`mailto:${correoContacto}`}>Consultas de privacidad: {correoContacto}</a>
     </main>
   )
 }
 
-export function PrivacyPage() {
+export function PaginaPrivacidad() {
   return (
-    <LegalLayout title="Privacidad">
-      <p>Rocío López gestiona el servicio de masajes en Felipe Lavallol 375, Grand Bourg, Malvinas Argentinas. Para consultas sobre privacidad, derechos de acceso, rectificación o eliminación, escribí a <a href={`mailto:${contactEmail}`}>{contactEmail}</a>.</p>
+    <DisposicionLegal title="Privacidad">
+      <p>Rocío López gestiona el servicio de masajes en Felipe Lavallol 375, Grand Bourg, Malvinas Argentinas. Para consultas sobre privacidad, derechos de acceso, rectificación o eliminación, escribí a <a href={`mailto:${correoContacto}`}>{correoContacto}</a>.</p>
 
       <h2>Datos que usamos</h2>
       <ul>
@@ -44,14 +44,14 @@ export function PrivacyPage() {
       <h2>Derechos y cambios</h2>
       <p>Podés pedir acceso, corrección o eliminación escribiendo al contacto indicado. La solicitud se atenderá conforme a la normativa aplicable en Argentina, incluida la Ley 25.326. La Agencia de Acceso a la Información Pública es la autoridad de control en materia de datos personales.</p>
       <p>Esta política puede actualizarse si cambian las funciones, los proveedores o las obligaciones aplicables. La versión vigente se publica en esta página.</p>
-    </LegalLayout>
+    </DisposicionLegal>
   )
 }
 
-export function ReviewTermsPage() {
+export function PaginaTerminosOpiniones() {
   return (
-    <LegalLayout title="Términos para publicar opiniones">
-      <p>Versión {reviewTermsVersion}. Al enviar una calificación o comentario, aceptás estas condiciones.</p>
+    <DisposicionLegal title="Términos para publicar opiniones">
+      <p>Versión {versionTerminosOpiniones}. Al enviar una calificación o comentario, aceptás estas condiciones.</p>
       <ol>
         <li>Publicá solo una experiencia real relacionada con los servicios de Rocío. Tu calificación y comentario serán visibles públicamente.</li>
         <li>Si usás Google o Facebook, autorizás que se muestre junto a la opinión el nombre y la foto pública obtenidos del proveedor. El correo no se muestra.</li>
@@ -63,100 +63,100 @@ export function ReviewTermsPage() {
       </ol>
       <p>Los comentarios reflejan la experiencia de quien los publica y no constituyen una promesa de resultados ni asesoramiento médico. Rocío puede moderar las opiniones para proteger a las personas y mantener el espacio seguro.</p>
       <p>Para consultas, reportes o solicitudes de eliminación: <a href="mailto:martinalejandronuniez@gmail.com">martinalejandronuniez@gmail.com</a>.</p>
-    </LegalLayout>
+    </DisposicionLegal>
   )
 }
 
-export function DeleteAccountPage() {
-  const [session, setSession] = useState(null)
-  const [authReady, setAuthReady] = useState(!supabase)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+export function PaginaEliminarCuenta() {
+  const [sesion, setSesion] = useState(null)
+  const [autenticacionLista, setAutenticacionLista] = useState(!supabase)
+  const [procesando, setProcesando] = useState(false)
+  const [errorSolicitud, setErrorSolicitud] = useState('')
+  const [mensaje, setMensaje] = useState('')
 
   useEffect(() => {
     if (!supabase) return undefined
-    let active = true
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!active) return
-      setSession(nextSession)
-      setAuthReady(true)
-      setError('')
+    let activo = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, sesionSiguiente) => {
+      if (!activo) return
+      setSesion(sesionSiguiente)
+      setAutenticacionLista(true)
+      setErrorSolicitud('')
     })
     supabase.auth.getSession()
-      .then(({ data, error: sessionError }) => {
-        if (!active) return
-        if (sessionError) setError(sessionError.message)
-        setSession(data.session)
-        setAuthReady(true)
+      .then(({ data, error: errorSesion }) => {
+        if (!activo) return
+        if (errorSesion) setErrorSolicitud(errorSesion.message)
+        setSesion(data.session)
+        setAutenticacionLista(true)
       })
-      .catch((sessionError) => {
-        if (!active) return
-        setError(sessionError.message)
-        setAuthReady(true)
+      .catch((errorSesion) => {
+        if (!activo) return
+        setErrorSolicitud(errorSesion.message)
+        setAutenticacionLista(true)
       })
     return () => {
-      active = false
+      activo = false
       subscription.unsubscribe()
     }
   }, [])
 
-  async function signIn(provider) {
+  async function iniciarSesion(proveedor) {
     if (!supabase) return
-    setError('')
-    setBusy(true)
+    setErrorSolicitud('')
+    setProcesando(true)
     try {
-      const { error: signInError } = await supabase.auth.signInWithOAuth({
-        provider,
+      const { error: errorInicioSesion } = await supabase.auth.signInWithOAuth({
+        provider: proveedor,
         options: { redirectTo: `${window.location.origin}/eliminar-cuenta` },
       })
-      if (signInError) throw signInError
-    } catch (signInError) {
-      setError(signInError.message)
-      setBusy(false)
+      if (errorInicioSesion) throw errorInicioSesion
+    } catch (errorInicioSesion) {
+      setErrorSolicitud(errorInicioSesion.message)
+      setProcesando(false)
     }
   }
 
-  async function deleteAccount() {
-    if (!session?.access_token || !window.confirm('Se eliminará tu cuenta y las opiniones vinculadas. Esta acción no se puede deshacer.')) return
-    setBusy(true)
-    setError('')
-    setMessage('')
+  async function eliminarCuenta() {
+    if (!sesion?.access_token || !window.confirm('Se eliminará tu cuenta y las opiniones vinculadas. Esta acción no se puede deshacer.')) return
+    setProcesando(true)
+    setErrorSolicitud('')
+    setMensaje('')
     try {
-      await apiRequest('/api/account', { method: 'DELETE', token: session.access_token })
-      const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
-      if (signOutError) throw signOutError
-      setSession(null)
-      setMessage('La cuenta y las opiniones asociadas se eliminaron.')
-    } catch (requestError) {
-      setError(requestError.message)
+      await solicitarApi('/api/cuenta', { method: 'DELETE', token: sesion.access_token })
+      const { error: errorCierreSesion } = await supabase.auth.signOut({ scope: 'local' })
+      if (errorCierreSesion) throw errorCierreSesion
+      setSesion(null)
+      setMensaje('La cuenta y las opiniones asociadas se eliminaron.')
+    } catch (errorSolicitud) {
+      setErrorSolicitud(errorSolicitud.message)
     } finally {
-      setBusy(false)
+      setProcesando(false)
     }
   }
 
   return (
-    <LegalLayout title="Eliminar cuenta y datos">
+    <DisposicionLegal title="Eliminar cuenta y datos">
       <p>Esta página permite solicitar la eliminación de una cuenta usada para publicar opiniones en Rocío López Masajes.</p>
       <p>La eliminación borra la cuenta autenticada y las opiniones, denuncias y bloqueos asociados. Algunas opiniones antiguas podrían no estar vinculadas a una cuenta; escribí al correo de contacto para pedir su revisión. La solicitud se procesa después de verificar tu identidad.</p>
       <p>Los registros de analítica se guardan por tipo de evento y día, sin vincularlos a tu cuenta. No se eliminan al borrar la cuenta y se purgan cuando superan los 90 días, al procesarse una nueva medición.</p>
-      {!authReady ? <p aria-live="polite">Comprobando sesión…</p> : session ? (
+      {!autenticacionLista ? <p aria-live="polite">Comprobando sesión…</p> : sesion ? (
         <section className="legal-account">
           <p>Sesión identificada. Confirmá para eliminar la cuenta y sus datos asociados.</p>
-          <button className="button button-primary" disabled={busy} onClick={deleteAccount} type="button">
-            {busy ? 'Procesando…' : 'Eliminar mi cuenta y mis opiniones'}
+          <button className="button button-primary" disabled={procesando} onClick={eliminarCuenta} type="button">
+            {procesando ? 'Procesando…' : 'Eliminar mi cuenta y mis opiniones'}
           </button>
         </section>
       ) : (
         <div className="legal-actions">
           <p>Iniciá sesión con el proveedor que usaste al publicar para verificar la solicitud.</p>
-          <button className="button button-primary" disabled={busy || !supabase} onClick={() => signIn('google')} type="button">Continuar con Google</button>
-          <button className="button" disabled={busy || !supabase} onClick={() => signIn('facebook')} type="button">Continuar con Facebook</button>
+          <button className="button button-primary" disabled={procesando || !supabase} onClick={() => iniciarSesion('google')} type="button">Continuar con Google</button>
+          <button className="button" disabled={procesando || !supabase} onClick={() => iniciarSesion('facebook')} type="button">Continuar con Facebook</button>
         </div>
       )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {message && <p className="form-success" role="status">{message}</p>}
-      <p>Si no podés acceder a tu proveedor, solicitá ayuda en <a href={`mailto:${contactEmail}?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta`}>{contactEmail}</a>. Incluí el nombre de la cuenta y la información necesaria para localizar tus opiniones; no envíes contraseñas.</p>
-    </LegalLayout>
+      {errorSolicitud && <p className="form-error" role="alert">{errorSolicitud}</p>}
+      {mensaje && <p className="form-success" role="status">{mensaje}</p>}
+      <p>Si no podés acceder a tu proveedor, solicitá ayuda en <a href={`mailto:${correoContacto}?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta`}>{correoContacto}</a>. Incluí el nombre de la cuenta y la información necesaria para localizar tus opiniones; no envíes contraseñas.</p>
+    </DisposicionLegal>
   )
 }

@@ -1,0 +1,5 @@
+export const numeroWhatsApp = '5491166571262'
+export const urlAdministracion = 'https://rociolopezmasajista.netlify.app/admin'
+export const urlSitioPublico = 'https://rociolopezmasajista.netlify.app'
+export const esquemaRedireccionAuth = 'rocio-masajes'
+export const versionTerminosOpiniones = '2026-12-03'

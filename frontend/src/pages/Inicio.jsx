@@ -1,199 +1,50 @@
 import { useEffect, useState } from 'react'
-import { apiImageUrl, apiRequest, trackEvent } from './api'
-import ContentGallery from './components/ContentGallery'
-import Reviews from './components/Reviews'
+import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
+import DialogoTurno from '../components/DialogoTurno'
+import GaleriaContenido from '../components/GaleriaContenido'
+import Opiniones from '../components/Opiniones'
+import { obtenerPresentacionServicio } from '../utils/servicios'
+import { crearEnlaceWhatsApp } from '../utils/whatsapp'
 
-const whatsappNumber = '5491166571262'
-const bookingTimes = Array.from({ length: 27 }, (_, index) => {
-  const minutes = 8 * 60 + index * 30
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
-})
-const servicePresentationByDuration = {
-  60: {
-    name: 'Masajes con piedras calientes',
-    sessionType: 'SESIÓN / HORA COMPLETA',
-    summary: 'Una experiencia completa para aflojar tensiones y recuperar el bienestar de pies a cabeza.',
-    detail: 'Masaje completo con piedras calientes',
-  },
-  30: {
-    name: 'Alivio en la espalda',
-    sessionType: 'SESIÓN / MEDIA HORA',
-    summary: 'Media hora enfocada únicamente en la espalda para soltar contracturas.',
-    detail: '30 minutos · Únicamente espalda',
-  },
-}
-
-function getServicePresentation(service) {
-  return servicePresentationByDuration[service.durationMinutes] || {
-    name: service.name,
-    sessionType: `SESIÓN / ${service.durationMinutes} MIN`,
-    summary: service.description,
-    detail: service.description,
-  }
-}
-
-function whatsappLink(message) {
-  return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`
-}
-
-function BookingDialog({ selectedService, services, onSelectService, onClose }) {
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
-  const [time, setTime] = useState('')
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-
-  const today = new Date()
-  const minDate = [
-    today.getFullYear(),
-    String(today.getMonth() + 1).padStart(2, '0'),
-    String(today.getDate()).padStart(2, '0'),
-  ].join('-')
-
-  function submitRequest(event) {
-    event.preventDefault()
-    if (!date || !time) {
-      setError('Elegí el día y el horario que preferís.')
-      return
-    }
-    if (!bookingTimes.includes(time)) {
-      setError('Elegí un horario entre las 08:00 y las 21:00, en intervalos de 30 minutos.')
-      return
-    }
-
-    const formattedDate = new Intl.DateTimeFormat('es-AR', {
-      dateStyle: 'long',
-      timeZone: 'UTC',
-    }).format(new Date(`${date}T12:00:00Z`))
-    const servicePresentation = getServicePresentation(selectedService)
-    const lines = [
-      'Hola Rocío, quisiera consultar por un turno:',
-      `• Servicio: ${servicePresentation.name} (${selectedService.durationMinutes} min)`,
-      selectedService.priceArs > 0
-        ? `• Precio publicado: ${new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(selectedService.priceArs)}`
-        : '• Precio: a confirmar',
-      `• Día: ${formattedDate}`,
-      `• Horario preferido: ${time}`,
-      name.trim() ? `• Mi nombre: ${name.trim()}` : '',
-      note.trim() ? `• Comentario: ${note.trim()}` : '',
-      '',
-      'Entiendo que el turno queda sujeto a confirmación.',
-    ].filter(Boolean)
-
-    window.open(whatsappLink(lines.join('\n')), '_blank', 'noopener,noreferrer')
-    void trackEvent('booking_click')
-    onClose()
-  }
-
-  if (!selectedService) return null
-
-  return (
-    <div className="dialog-backdrop" onMouseDown={onClose}>
-      <section
-        aria-labelledby="booking-title"
-        aria-modal="true"
-        className="booking-dialog"
-        onMouseDown={(event) => event.stopPropagation()}
-        role="dialog"
-      >
-        <button aria-label="Cerrar" className="dialog-close" onClick={onClose} type="button">
-          ×
-        </button>
-        <span className="eyebrow">Tu momento empieza acá</span>
-        <h2 id="booking-title">Pedí tu turno</h2>
-        <p className="dialog-intro">
-          Elegí una fecha y un horario tentativos. Rocío te responderá por WhatsApp para confirmar.
-        </p>
-        <form className="booking-form" onSubmit={submitRequest}>
-          <label>
-            Servicio
-            <select
-              onChange={(event) => {
-                const service = services.find((item) => String(item.id) === event.target.value)
-                if (service) onSelectService(service)
-              }}
-              value={selectedService.id}
-            >
-              {services.map((service) => (
-                <option key={service.id} value={service.id}>
-                  {getServicePresentation(service).name} · {service.durationMinutes} min
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="form-row">
-            <label>
-              Día que preferís
-              <input min={minDate} onChange={(event) => setDate(event.target.value)} required type="date" value={date} />
-            </label>
-            <label>
-              Horario
-              <select onChange={(event) => setTime(event.target.value)} required value={time}>
-                <option disabled value="">Seleccioná un horario</option>
-                {bookingTimes.map((bookingTime) => (
-                  <option key={bookingTime} value={bookingTime}>{bookingTime}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <label>
-            Tu nombre <span className="optional">(opcional)</span>
-            <input autoComplete="name" onChange={(event) => setName(event.target.value)} placeholder="¿Cómo te llamás?" value={name} />
-          </label>
-          <label>
-            ¿Querés contarme algo? <span className="optional">(opcional)</span>
-            <textarea onChange={(event) => setNote(event.target.value)} placeholder="Por ejemplo, qué zona te gustaría trabajar" rows="3" value={note} />
-          </label>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="button button-primary form-submit" type="submit">
-            Pedir turno por WhatsApp <span aria-hidden="true">↗</span>
-          </button>
-          <p className="form-footnote">Enviar la consulta no confirma una reserva ni tiene costo.</p>
-        </form>
-      </section>
-    </div>
-  )
-}
-
-function App() {
-  const [selectedService, setSelectedService] = useState(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [services, setServices] = useState([])
-  const [featuredImages, setFeaturedImages] = useState([])
-  const [servicesError, setServicesError] = useState('')
+function Inicio() {
+  const [servicioSeleccionado, setServicioSeleccionado] = useState(null)
+  const [menuAbierto, setMenuAbierto] = useState(false)
+  const [servicios, setServicios] = useState([])
+  const [imagenesDestacadas, setImagenesDestacadas] = useState([])
+  const [errorServicios, setErrorServicios] = useState('')
 
   useEffect(() => {
-    let active = true
-    apiRequest('/api/services')
-      .then((items) => {
-        if (active) setServices(items)
+    let activo = true
+    solicitarApi('/api/services')
+      .then((elementos) => {
+        if (activo) setServicios(elementos)
       })
-      .catch((error) => {
-        if (active) setServicesError(error.message)
+      .catch((errorSolicitud) => {
+        if (activo) setErrorServicios(errorSolicitud.message)
       })
-    apiRequest('/api/content/featured')
-      .then((items) => {
-        if (active) setFeaturedImages(items)
+    solicitarApi('/api/contenido/destacado')
+      .then((elementos) => {
+        if (activo) setImagenesDestacadas(elementos)
       })
-      .catch((error) => {
-        console.error('No se pudieron cargar las imágenes destacadas:', error)
+      .catch((errorSolicitud) => {
+        console.error('No se pudieron cargar las imágenes destacadas:', errorSolicitud)
       })
-    void trackEvent('page_view')
-    return () => { active = false }
+    void registrarEvento('page_view')
+    return () => { activo = false }
   }, [])
 
-  const featuredByCategory = Object.fromEntries(
-    featuredImages.map((item) => [item.category, item]),
+  const destacadasPorCategoria = Object.fromEntries(
+    imagenesDestacadas.map((elemento) => [elemento.category, elemento]),
   )
 
-  function openBooking(service) {
-    const selected = service || services[0]
-    if (!selected) {
-      setServicesError('No pudimos cargar los servicios. Probá de nuevo más tarde.')
+  function abrirDialogoTurno(servicio) {
+    const servicioElegido = servicio || servicios[0]
+    if (!servicioElegido) {
+      setErrorServicios('No pudimos cargar los servicios. Probá de nuevo más tarde.')
       return
     }
-    setSelectedService(selected)
-    setMenuOpen(false)
+    setServicioSeleccionado(servicioElegido)
+    setMenuAbierto(false)
   }
 
   return (
@@ -207,22 +58,22 @@ function App() {
           </span>
         </a>
         <button
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={menuAbierto}
+          aria-label={menuAbierto ? 'Cerrar menú' : 'Abrir menú'}
           className="menu-toggle"
-          onClick={() => setMenuOpen(!menuOpen)}
+          onClick={() => setMenuAbierto(!menuAbierto)}
           type="button"
         >
-          {menuOpen ? '×' : '☰'}
+          {menuAbierto ? '×' : '☰'}
         </button>
-        <nav className={menuOpen ? 'main-nav is-open' : 'main-nav'}>
-          <a href="#testimonios" onClick={() => setMenuOpen(false)}>La experiencia</a>
-          <a href="#masajes" onClick={() => setMenuOpen(false)}>Masajes</a>
-          <a href="#galeria" onClick={() => setMenuOpen(false)}>Fotos</a>
-          <a href="#espacio" onClick={() => setMenuOpen(false)}>El espacio</a>
-          <a href="#opiniones" onClick={() => setMenuOpen(false)}>Opiniones</a>
-          <a className="mobile-nav-only" href="#turnos" onClick={() => setMenuOpen(false)}>Teléfono</a>
-          <a className="nav-cta" href="#turnos" onClick={(event) => { event.preventDefault(); openBooking() }}>
+        <nav className={menuAbierto ? 'main-nav is-open' : 'main-nav'}>
+          <a href="#testimonios" onClick={() => setMenuAbierto(false)}>La experiencia</a>
+          <a href="#masajes" onClick={() => setMenuAbierto(false)}>Masajes</a>
+          <a href="#galeria" onClick={() => setMenuAbierto(false)}>Fotos</a>
+          <a href="#espacio" onClick={() => setMenuAbierto(false)}>El espacio</a>
+          <a href="#opiniones" onClick={() => setMenuAbierto(false)}>Opiniones</a>
+          <a className="mobile-nav-only" href="#turnos" onClick={() => setMenuAbierto(false)}>Teléfono</a>
+          <a className="nav-cta" href="#turnos" onClick={(event) => { event.preventDefault(); abrirDialogoTurno() }}>
             Pedir un turno <span aria-hidden="true">↗</span>
           </a>
         </nav>
@@ -237,7 +88,7 @@ function App() {
               Aflojá las tensiones, bajá el ritmo y regalate un momento de cuidado. Un masaje pensado para cómo te sentís hoy.
             </p>
             <div className="hero-actions">
-              <button className="button button-primary" onClick={() => openBooking()} type="button">
+              <button className="button button-primary" onClick={() => abrirDialogoTurno()} type="button">
                 Pedir turno <span aria-hidden="true">↗</span>
               </button>
               <a className="text-link" href="#testimonios">Conocé la experiencia <span aria-hidden="true">↓</span></a>
@@ -247,9 +98,9 @@ function App() {
               <span>Un trato cercano, en un espacio tranquilo y cuidado.</span>
             </div>
           </div>
-          {featuredByCategory['featured-hero'] ? (
+          {destacadasPorCategoria['featured-hero'] ? (
             <div className="hero-art hero-art-photo">
-              <img alt={featuredByCategory['featured-hero'].caption || 'Foto destacada de Rocío López Masajes'} src={apiImageUrl(featuredByCategory['featured-hero'].imageUrl)} />
+              <img alt={destacadasPorCategoria['featured-hero'].caption || 'Foto destacada de Rocío López Masajes'} src={urlImagenApi(destacadasPorCategoria['featured-hero'].imageUrl)} />
             </div>
           ) : (
             <div aria-label="Ilustración abstracta de piedras calientes y hojas" className="hero-art" role="img">
@@ -294,17 +145,17 @@ function App() {
               <p>Dos duraciones para que encuentres la que mejor acompaña tu día.</p>
             </div>
             <div className="service-grid">
-              {services.map((service) => {
-                const presentation = getServicePresentation(service)
+              {servicios.map((servicio) => {
+                const presentacionServicio = obtenerPresentacionServicio(servicio)
                 return (
-                  <article className="service-card" key={service.id}>
-                    <div className="service-topline"><span>{presentation.sessionType}</span><span>{service.durationMinutes} min</span></div>
-                    {featuredByCategory[`featured-service-${service.durationMinutes}`] ? (
+                  <article className="service-card" key={servicio.id}>
+                    <div className="service-topline"><span>{presentacionServicio.tipoSesion}</span><span>{servicio.durationMinutes} min</span></div>
+                    {destacadasPorCategoria[`featured-service-${servicio.durationMinutes}`] ? (
                       <div className="service-illustration service-illustration-photo">
                         <img
-                          alt={featuredByCategory[`featured-service-${service.durationMinutes}`].caption || `Foto del masaje de ${service.durationMinutes} minutos`}
+                          alt={destacadasPorCategoria[`featured-service-${servicio.durationMinutes}`].caption || `Foto del masaje de ${servicio.durationMinutes} minutos`}
                           loading="lazy"
-                          src={apiImageUrl(featuredByCategory[`featured-service-${service.durationMinutes}`].imageUrl)}
+                          src={urlImagenApi(destacadasPorCategoria[`featured-service-${servicio.durationMinutes}`].imageUrl)}
                         />
                       </div>
                     ) : (
@@ -314,14 +165,14 @@ function App() {
                         <span className="service-sun" />
                       </div>
                     )}
-                    <h3>{presentation.name}</h3>
-                    <p>{presentation.summary}</p>
-                    <span className="service-detail">{presentation.detail}</span>
+                    <h3>{presentacionServicio.nombre}</h3>
+                    <p>{presentacionServicio.resumen}</p>
+                    <span className="service-detail">{presentacionServicio.detalle}</span>
                     <div className="service-bottom">
-                      <span>{service.priceArs > 0
-                        ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(service.priceArs)
+                      <span>{servicio.priceArs > 0
+                        ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(servicio.priceArs)
                         : 'Precio a consultar'}</span>
-                      <button aria-label={`Elegir ${presentation.name} y pedir turno`} onClick={() => openBooking(service)} type="button">
+                      <button aria-label={`Elegir ${presentacionServicio.nombre} y pedir turno`} onClick={() => abrirDialogoTurno(servicio)} type="button">
                         Elegir este masaje <span aria-hidden="true">↗</span>
                       </button>
                     </div>
@@ -329,14 +180,14 @@ function App() {
                 )
               })}
             </div>
-            {servicesError && <p className="price-note price-error" role="alert">{servicesError}</p>}
+            {errorServicios && <p className="price-note price-error" role="alert">{errorServicios}</p>}
           </div>
         </section>
 
         <section className="story-section section-wrap" id="espacio">
-          {featuredByCategory['featured-space'] ? (
+          {destacadasPorCategoria['featured-space'] ? (
             <div className="story-art story-art-photo">
-              <img alt={featuredByCategory['featured-space'].caption || 'Foto del gabinete de masajes'} loading="lazy" src={apiImageUrl(featuredByCategory['featured-space'].imageUrl)} />
+              <img alt={destacadasPorCategoria['featured-space'].caption || 'Foto del gabinete de masajes'} loading="lazy" src={urlImagenApi(destacadasPorCategoria['featured-space'].imageUrl)} />
             </div>
           ) : (
             <div className="story-art">
@@ -375,13 +226,13 @@ function App() {
           </div>
         </section>
 
-        <section className="gallery-section section-wrap" id="galeria">
+        <section className="seccion-galeria section-wrap" id="galeria">
           <div className="section-label"><span>04</span> EL ESPACIO Y SU HISTORIA</div>
-          <div className="gallery-heading">
+          <div className="encabezado-galeria">
             <h2>Un poquito <em>de este lugar.</em></h2>
             <p>El gabinete, las sesiones y la formación profesional, en imágenes.</p>
           </div>
-          <ContentGallery type="gallery" />
+          <GaleriaContenido tipo="galeria" />
         </section>
 
         <section className="legacy-section" id="testimonios">
@@ -392,11 +243,11 @@ function App() {
             <p>
               Mensajes antiguos de WhatsApp y Facebook, presentados como testimonios y separados de las nuevas opiniones con estrellas.
             </p>
-            <ContentGallery type="testimonial" />
+            <GaleriaContenido tipo="testimonio" />
           </div>
         </section>
 
-        <Reviews />
+        <Opiniones />
 
         <section className="closing-cta" id="turnos">
           <div className="closing-orb orb-one" />
@@ -406,7 +257,7 @@ function App() {
           <p>Contame qué necesitás y buscamos un horario que te quede bien.</p>
           <a
             className="button button-cream"
-            href={whatsappLink('Hola Rocío, quería hacerte una consulta.')}
+            href={crearEnlaceWhatsApp('Hola Rocío, quería hacerte una consulta.')}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -431,7 +282,7 @@ function App() {
           </span>
         </a>
         <span className="footer-address">Felipe Lavallol 375 · Grand Bourg</span>
-        <a className="footer-whatsapp" href={whatsappLink('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">
+        <a className="footer-whatsapp" href={crearEnlaceWhatsApp('Hola Rocío, quería hacerte una consulta.')} rel="noreferrer" target="_blank">
           Escribime por WhatsApp ↗
         </a>
         <nav aria-label="Información legal" className="footer-legal">
@@ -444,14 +295,14 @@ function App() {
         <span className="footer-disclosure">Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</span>
       </footer>
 
-      <BookingDialog
-        onClose={() => setSelectedService(null)}
-        onSelectService={setSelectedService}
-        selectedService={selectedService}
-        services={services}
+      <DialogoTurno
+        alCerrar={() => setServicioSeleccionado(null)}
+        alSeleccionarServicio={setServicioSeleccionado}
+        servicioSeleccionado={servicioSeleccionado}
+        servicios={servicios}
       />
     </>
   )
 }
 
-export default App
+export default Inicio

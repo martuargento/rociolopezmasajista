@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { test } = require('node:test')
-const { sendReviewNotification } = require('../src/lib/reviewNotifications')
+const { enviarAvisoOpinion } = require('../src/lib/notificacionesOpiniones')
 
 const notificationEnvKeys = [
   'RESEND_API_KEY',
@@ -36,7 +36,7 @@ test('sends the new review to both configured recipients', async (t) => {
   }
   t.after(() => { global.fetch = originalFetch })
 
-  await sendReviewNotification({
+  await enviarAvisoOpinion({
     id: 12,
     nombreVisible: 'Ana',
     calificacion: 5,
@@ -56,7 +56,7 @@ test('rejects when email configuration is incomplete', async (t) => {
   configureNotificationEnv(t, {})
 
   await assert.rejects(
-    sendReviewNotification({}),
+    enviarAvisoOpinion({}),
     /Faltan RESEND_API_KEY/,
   )
 })
@@ -76,7 +76,7 @@ test('rejects when Resend does not accept the notification', async (t) => {
   t.after(() => { global.fetch = originalFetch })
 
   await assert.rejects(
-    sendReviewNotification({
+    enviarAvisoOpinion({
       nombreVisible: 'Ana',
       calificacion: 5,
       comentario: 'Me encantó el masaje.',

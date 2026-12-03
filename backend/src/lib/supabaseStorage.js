@@ -1,8 +1,8 @@
 const { createClient } = require('@supabase/supabase-js')
 
-let storage
+let almacenamiento
 
-function isSupabaseStorageConfigured() {
+function almacenamientoSupabaseConfigurado() {
   return Boolean(
     process.env.SUPABASE_URL
     && process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -10,21 +10,21 @@ function isSupabaseStorageConfigured() {
   )
 }
 
-function getSupabaseStorage() {
-  if (!isSupabaseStorageConfigured()) {
+function obtenerAlmacenamientoSupabase() {
+  if (!almacenamientoSupabaseConfigurado()) {
     throw new Error('Configurá las variables de Supabase Storage en el backend.')
   }
 
-  if (!storage) {
-    const client = createClient(
+  if (!almacenamiento) {
+    const cliente = createClient(
       process.env.SUPABASE_URL,
       process.env.SUPABASE_SERVICE_ROLE_KEY,
       { auth: { autoRefreshToken: false, persistSession: false } },
     )
-    storage = client.storage.from(process.env.SUPABASE_STORAGE_BUCKET)
+    almacenamiento = cliente.storage.from(process.env.SUPABASE_STORAGE_BUCKET)
   }
 
-  return storage
+  return almacenamiento
 }
 
-module.exports = { getSupabaseStorage, isSupabaseStorageConfigured }
+module.exports = { almacenamientoSupabaseConfigurado, obtenerAlmacenamientoSupabase }

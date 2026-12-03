@@ -2,14 +2,17 @@ const cors = require('cors')
 const express = require('express')
 const helmet = require('helmet')
 const path = require('node:path')
-const authRoutes = require('../routes/auth.routes')
-const publicRoutes = require('../routes/public.routes')
-const adminRoutes = require('../routes/admin.routes')
+const rutasAutenticacion = require('../routes/auth.routes')
+const rutasAnaliticas = require('../routes/analiticas.routes')
+const rutasAdministracion = require('../routes/admin.routes')
+const rutasContenido = require('../routes/contenido.routes')
+const rutasOpiniones = require('../routes/opiniones.routes')
+const rutasServicios = require('../routes/servicios.routes')
 
 const app = express()
-const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
+const origenesPermitidos = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
-  .map((origin) => origin.trim())
+  .map((origen) => origen.trim())
   .filter(Boolean)
 
 app.disable('x-powered-by')
@@ -20,8 +23,8 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }))
 app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) {
+  origin(origen, callback) {
+    if (!origen || origenesPermitidos.includes(origen)) {
       callback(null, true)
       return
     }
@@ -39,9 +42,15 @@ if (!process.env.VERCEL && process.env.NODE_ENV !== 'production') {
   }))
 }
 
-app.use('/api/auth', authRoutes)
-app.use('/api/admin', adminRoutes)
-app.use('/api', publicRoutes)
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', service: 'rocio-masajes-api' })
+})
+app.use('/api/auth', rutasAutenticacion)
+app.use('/api/admin', rutasAdministracion)
+app.use('/api', rutasServicios)
+app.use('/api', rutasOpiniones)
+app.use('/api', rutasContenido)
+app.use('/api', rutasAnaliticas)
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Ruta no encontrada.' })

@@ -1,20 +1,20 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
-import Admin from './Admin.jsx'
-import { DeleteAccountPage, PrivacyPage, ReviewTermsPage } from './LegalPages.jsx'
+import Inicio from './pages/Inicio.jsx'
+import Administracion from './pages/Administracion.jsx'
+import { PaginaEliminarCuenta, PaginaPrivacidad, PaginaTerminosOpiniones } from './pages/PaginasLegales.jsx'
 import './styles.css'
 
 const routes = {
-  '/admin': Admin,
-  '/privacidad': PrivacyPage,
-  '/terminos': ReviewTermsPage,
-  '/eliminar-cuenta': DeleteAccountPage,
+  '/admin': Administracion,
+  '/privacidad': PaginaPrivacidad,
+  '/terminos': PaginaTerminosOpiniones,
+  '/eliminar-cuenta': PaginaEliminarCuenta,
 }
-const Page = routes[window.location.pathname] || App
+const Pagina = routes[window.location.pathname] || Inicio
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <Page />
+    <Pagina />
   </React.StrictMode>,
 )
