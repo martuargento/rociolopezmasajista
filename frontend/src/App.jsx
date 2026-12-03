@@ -271,7 +271,7 @@ function App() {
             <h2>Tu cuerpo también<br />necesita <em>que lo escuches.</em></h2>
             <div className="intro-text">
               <p>
-                A veces el cuerpo pide bajar un cambio. En cada sesión, Rocío combina escucha, manos expertas y un ambiente sereno para que puedas soltar tensiones a tu propio ritmo.
+                Un espacio tranquilo donde te sentís escuchado y cuidado desde el primer momento. Rocío combina escucha atenta, manos expertas y serenidad para soltar tensiones a tu propio ritmo.
               </p>
               <a className="text-link" href="#masajes">Descubrí los masajes <span aria-hidden="true">→</span></a>
             </div>
