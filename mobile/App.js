@@ -488,7 +488,7 @@ export default function App() {
           <View style={styles.authGate}>
             <View style={styles.authGateBrand}>
               <View accessibilityLabel="Rocío López" style={styles.logo}>
-                <Text style={styles.logoText}>R</Text>
+                <Image resizeMode="contain" source={require('./assets/rocio-emblem.png')} style={styles.logoImage} />
               </View>
               <View>
                 <Text style={styles.brand}>Rocío López</Text>
@@ -544,7 +544,7 @@ export default function App() {
             <View style={styles.header}>
               <View style={styles.brandLockup}>
                 <View accessibilityLabel="Rocío López" style={styles.logo}>
-                  <Text style={styles.logoText}>R</Text>
+                  <Image resizeMode="contain" source={require('./assets/rocio-emblem.png')} style={styles.logoImage} />
                 </View>
                 <View>
                   <Text style={styles.brand}>Rocío López</Text>
@@ -1038,8 +1038,8 @@ const styles = StyleSheet.create({
   authGateScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
   authGate: { marginHorizontal: 22, padding: 24, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e1e2d7' },
   authGateBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, marginBottom: 21 },
-  logo: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: '#496552', alignItems: 'center', justifyContent: 'center' },
-  logoText: { color: '#496552', fontSize: 23, fontFamily: 'serif' },
+  logo: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
+  logoImage: { width: 40, height: 34 },
   authGateTitle: { color: '#23332d', fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
   authGateDescription: { color: '#6b756d', fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
   authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: '#496552' },
