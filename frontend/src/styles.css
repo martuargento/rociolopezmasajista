@@ -42,6 +42,7 @@ button { cursor: pointer; }
 .brand-copy small { color: var(--muted); font-size: 8px; letter-spacing: .2em; }
 .main-nav { display: flex; align-items: center; gap: 37px; font-size: 12px; color: #59645d; }
 .main-nav a:not(.nav-cta):hover, .text-link:hover { color: var(--clay); }
+.mobile-nav-only { display: none; }
 .nav-cta { color: var(--ink); border-bottom: 1px solid var(--green); padding: 9px 0; }
 .nav-cta span { padding-left: 9px; color: var(--green); }
 .menu-toggle { display: none; }
@@ -212,6 +213,7 @@ h2 { font-size: clamp(39px, 4.3vw, 57px); line-height: 1.08; margin-bottom: 0; }
   .menu-toggle { display: block; border: 0; background: transparent; color: var(--green); font-size: 23px; }
   .main-nav { display: none; position: absolute; top: 75px; left: -20px; right: -20px; background: var(--paper); padding: 21px 23px 24px; border-bottom: 1px solid #deded3; box-shadow: 0 16px 22px rgba(33, 48, 40, .06); align-items: stretch; gap: 20px; }
   .main-nav.is-open { display: flex; flex-direction: column; }
+  .mobile-nav-only { display: block; }
   .nav-cta { align-self: flex-start; }
   .hero { width: 100%; min-height: auto; padding: 60px 30px 75px; grid-template-columns: 1fr; gap: 28px; }
   .hero-copy { padding: 0; }

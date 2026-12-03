@@ -221,6 +221,7 @@ function App() {
           <a href="#galeria" onClick={() => setMenuOpen(false)}>Fotos</a>
           <a href="#espacio" onClick={() => setMenuOpen(false)}>El espacio</a>
           <a href="#opiniones" onClick={() => setMenuOpen(false)}>Opiniones</a>
+          <a className="mobile-nav-only" href="#turnos" onClick={() => setMenuOpen(false)}>Teléfono</a>
           <a className="nav-cta" href="#turnos" onClick={(event) => { event.preventDefault(); openBooking() }}>
             Pedir un turno <span aria-hidden="true">↗</span>
           </a>
