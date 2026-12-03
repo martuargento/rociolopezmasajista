@@ -176,6 +176,8 @@ h2 { font-size: clamp(39px, 4.3vw, 57px); line-height: 1.08; margin-bottom: 0; }
 .closing-cta h2 em { color: #d1d8c8; }
 .closing-cta > p { position: relative; z-index: 1; color: #d2d8ce; font-size: 11px; margin-bottom: 22px; }
 .button-cream { position: relative; z-index: 1; background: var(--paper); color: var(--green-dark); }
+.closing-cta-button-content { display: inline-flex; align-items: center; gap: 9px; }
+.closing-whatsapp-icon { width: 17px; height: 17px; flex: none; fill: #25d366; }
 .closing-cta > small { position: relative; z-index: 1; color: #d1d8ce; font-size: 9px; margin-top: 13px; }
 .closing-orb { position: absolute; width: 275px; height: 275px; border-radius: 50%; border: 1px solid rgba(220, 226, 214, .18); }
 .orb-one { left: -76px; top: -110px; box-shadow: 0 0 0 28px rgba(220, 226, 214, .035), 0 0 0 56px rgba(220, 226, 214, .025); }
