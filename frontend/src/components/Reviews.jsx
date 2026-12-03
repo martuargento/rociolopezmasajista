@@ -215,11 +215,20 @@ export default function Reviews() {
               <p>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</p>
               <div className="review-login-actions">
                 <button disabled={authPending || !supabase} onClick={() => signIn('google')} type="button">
-                  <span aria-hidden="true" className="review-provider-icon review-provider-google">G</span>
+                  {/* Google G mark from https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg */}
+                  <svg aria-hidden="true" className="review-provider-icon" viewBox="0 0 120 120">
+                    <path d="M117.6 61.36c0-4.25-.38-8.34-1.09-12.27H60v23.21h32.29c-1.39 7.5-5.62 13.85-11.97 18.11v15.05h19.39c11.35-10.45 17.89-25.83 17.89-44.1Z" fill="#4285F4" />
+                    <path d="M60 120c16.2 0 29.78-5.37 39.71-14.54L80.32 90.41c-5.37 3.6-12.25 5.73-20.32 5.73-15.63 0-28.85-10.56-33.57-24.74H6.38v15.55C16.25 106.55 36.55 120 60 120Z" fill="#34A853" />
+                    <path d="M26.43 71.4c-1.2-3.6-1.88-7.45-1.88-11.4s.68-7.8 1.88-11.4V33.05H6.38C2.32 41.15 0 50.32 0 60s2.32 18.85 6.38 26.95L26.43 71.4Z" fill="#FBBC05" />
+                    <path d="M60 23.86c8.81 0 16.72 3.03 22.94 8.98l17.21-17.21C89.75 5.95 76.17 0 60 0 36.55 0 16.25 13.45 6.38 33.05L26.43 48.6C31.15 34.42 44.37 23.86 60 23.86Z" fill="#EA4335" />
+                  </svg>
                   {authPending ? 'Conectando…' : 'Continuar con Google'}
                 </button>
                 <button disabled={authPending || !supabase} onClick={() => signIn('facebook')} type="button">
-                  <span aria-hidden="true" className="review-provider-icon review-provider-facebook">f</span>
+                  {/* Facebook f path from Font Awesome Free 6.7.2, CC BY 4.0: https://fontawesome.com/license/free (recolored to Facebook blue). */}
+                  <svg aria-hidden="true" className="review-provider-icon review-provider-facebook" viewBox="0 0 320 512">
+                    <path d="M80 299.3V512h116V299.3h86.5l18-97.8H196v-34.6c0-51.7 20.3-71.5 72.7-71.5 16.3 0 29.4.4 37 1.2V7.9C291.4 4 256.4 0 236.2 0 129.3 0 80 50.5 80 159.4v42.1H14v97.8h66Z" fill="#1877F2" />
+                  </svg>
                   Continuar con Facebook
                 </button>
               </div>
