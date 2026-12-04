@@ -245,6 +245,11 @@ export default function InicioScreen() {
 
   async function publicarOpinion() {
     const comentarioLimpio = comentarioOpinion.trim()
+    const nombreOpinionLimpio = nombreOpinion.trim().replace(/\s+/g, ' ')
+    if (!usuarioAutenticado && nombreOpinionLimpio.split(' ').filter(Boolean).length < 2) {
+      setMensajeOpinion('Ingresá tu nombre y apellido para publicar como invitado.')
+      return
+    }
     if (!terminosAceptados) {
       setMensajeOpinion('Aceptá los términos de opiniones antes de publicar.')
       return
@@ -267,7 +272,7 @@ export default function InicioScreen() {
         method: 'POST',
         token: tokenAcceso,
         body: {
-          displayName: usuarioAutenticado ? undefined : nombreOpinion,
+          displayName: usuarioAutenticado ? undefined : nombreOpinionLimpio,
           comment: comentarioLimpio,
           rating: calificacionOpinion,
           termsVersion: versionTerminosOpiniones,
@@ -582,11 +587,13 @@ export default function InicioScreen() {
                   <Text style={styles.reviewLoginUnavailable}>El inicio social no está configurado; podés publicar como invitado.</Text>
                 )}
               </View>
-              <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
+              <Text style={styles.fieldLabel}>Nombre y apellido</Text>
               <TextInput
                 autoComplete="name"
+                autoCapitalize="words"
+                maxLength={80}
                 onChangeText={setNombreOpinion}
-                placeholder="Podés dejarlo en blanco"
+                placeholder="Ej.: María Pérez"
                 placeholderTextColor="#8a8e84"
                 style={styles.input}
                 value={nombreOpinion}

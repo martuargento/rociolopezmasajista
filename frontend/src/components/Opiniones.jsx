@@ -3,7 +3,7 @@ import { registrarEvento, solicitarApi } from '../api/client'
 import { supabase } from '../api/auth'
 
 const claveRetornoInicioSesion = 'rocio-review-login-return'
-const versionTerminosOpiniones = '2026-12-03'
+const versionTerminosOpiniones = '2026-12-03-2'
 
 function CalificacionEstrellas({ rating: calificacion, label: etiqueta }) {
   return (
@@ -256,8 +256,17 @@ export default function Opiniones() {
             </div>
           </fieldset>
           {autenticacionLista && !sesion && <label>
-            Tu nombre <span className="optional">(opcional)</span>
-            <input maxLength="80" onChange={(evento) => setNombreVisible(evento.target.value)} placeholder="Podés dejarlo en blanco" value={nombreVisible} />
+            Nombre y apellido
+            <input
+              autoComplete="name"
+              maxLength="80"
+              onChange={(evento) => setNombreVisible(evento.target.value)}
+              pattern="\S+(?:\s+\S+)+"
+              placeholder="Ej.: María Pérez"
+              required
+              title="Escribí tu nombre y apellido."
+              value={nombreVisible}
+            />
           </label>}
           <label>
             Tu comentario <span className="optional">(opcional)</span>

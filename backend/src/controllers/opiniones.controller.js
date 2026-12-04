@@ -4,7 +4,7 @@ const { enviarAvisoOpinion } = require('../lib/notificacionesOpiniones')
 const { eliminarUsuarioSupabase, obtenerIdentidadOpinion } = require('../lib/supabaseAuth')
 
 const motivosDenunciaPermitidos = new Set(['harassment', 'privacy', 'spam', 'other'])
-const versionTerminosOpiniones = '2026-12-03'
+const versionTerminosOpiniones = '2026-12-03-2'
 
 async function listarOpiniones(req, res) {
   const identidad = await obtenerIdentidadOpinion(req.get('authorization'))
@@ -36,7 +36,9 @@ async function listarOpinionesAdmin(req, res) {
 
 async function crearOpinion(req, res) {
   const identidad = await obtenerIdentidadOpinion(req.get('authorization'))
-  const nombreInvitado = typeof req.body?.displayName === 'string' ? req.body.displayName.trim() : ''
+  const nombreInvitado = typeof req.body?.displayName === 'string'
+    ? req.body.displayName.trim().replace(/\s+/g, ' ')
+    : ''
   const comentario = typeof req.body?.comment === 'string' ? req.body.comment.trim() : ''
   const calificacion = req.body?.rating
   const nombreVisible = identidad ? identidad.displayName : nombreInvitado
@@ -49,7 +51,15 @@ async function crearOpinion(req, res) {
     res.status(400).json({ error: 'Aceptá los términos de opiniones vigentes para publicar.' })
     return
   }
-  if ((!identidad && nombreVisible.length > 80) || (comentario.length > 0 && comentario.length < 4) || comentario.length > 1200) {
+  if (!identidad && nombreInvitado.split(' ').filter(Boolean).length < 2) {
+    res.status(400).json({ error: 'Ingresá tu nombre y apellido para publicar como invitado.' })
+    return
+  }
+  if (!identidad && nombreVisible.length > 80) {
+    res.status(400).json({ error: 'El nombre y apellido no pueden superar 80 caracteres.' })
+    return
+  }
+  if ((comentario.length > 0 && comentario.length < 4) || comentario.length > 1200) {
     res.status(400).json({ error: 'El comentario debe tener entre 4 y 1200 caracteres, o quedar vacío.' })
     return
   }

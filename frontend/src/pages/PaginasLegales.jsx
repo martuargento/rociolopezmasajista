@@ -3,7 +3,7 @@ import { solicitarApi } from '../api/client'
 import { supabase } from '../api/auth'
 
 const correoContacto = 'martinalejandronuniez@gmail.com'
-const versionTerminosOpiniones = '2026-12-03'
+const versionTerminosOpiniones = '2026-12-03-2'
 
 function DisposicionLegal({ title: titulo, children }) {
   return (
@@ -25,8 +25,8 @@ export function PaginaPrivacidad() {
 
       <h2>Datos que usamos</h2>
       <ul>
-        <li>Las opiniones incluyen calificación, comentario y, si lo escribís, tu nombre; estos datos son públicos. Si iniciás sesión con Google o Facebook, se muestra junto a la opinión el nombre y la foto de perfil obtenidos del proveedor. Supabase Auth procesa y puede conservar el correo como parte de la cuenta; el correo no se incluye en la opinión ni se muestra públicamente. Se conserva un identificador de cuenta para vincular opiniones, bloqueos y solicitudes de eliminación.</li>
-        <li>Al publicar una opinión, su calificación, nombre visible (si lo incluís o usás una cuenta) y comentario se envían por correo a Rocío y a quienes administran el sitio para avisarles de la nueva publicación. No se incluye el correo de tu cuenta ni credenciales.</li>
+        <li>Las opiniones de invitados incluyen calificación, comentario y nombre y apellido, que son públicos. Si iniciás sesión con Google o Facebook, se muestra junto a la opinión el nombre y la foto de perfil obtenidos del proveedor. Supabase Auth procesa y puede conservar el correo como parte de la cuenta; el correo no se incluye en la opinión ni se muestra públicamente. Se conserva un identificador de cuenta para vincular opiniones, bloqueos y solicitudes de eliminación.</li>
+        <li>Al publicar una opinión, su calificación, nombre visible y comentario se envían por correo a Rocío y a quienes administran el sitio para avisarles de la nueva publicación. No se incluye el correo de tu cuenta ni credenciales.</li>
         <li>Si pedís un turno, el servicio y el horario elegido, y los datos opcionales que completás, se incorporan a un mensaje de WhatsApp cuando elegís abrirlo. La app no guarda la solicitud ni reserva el turno; WhatsApp recibe los datos cuando decidís enviarlos y Rocío debe confirmar la disponibilidad.</li>
         <li>La aplicación registra el tipo y el día de eventos de uso (visita, consulta de turno y opinión), sin asociarlos a una cuenta. Se agrupan para mostrar métricas y los registros con más de 90 días se purgan cuando llega un nuevo evento.</li>
         <li>Las denuncias guardan el motivo, el identificador de la opinión y el detalle opcional que escribas; si iniciás sesión, se vincula el identificador de tu cuenta y, si denunciás a un autor, el identificador de su cuenta. Los bloqueos guardan la cuenta o la opinión que elegiste bloquear para personalizar el contenido que ves.</li>
@@ -54,6 +54,7 @@ export function PaginaTerminosOpiniones() {
       <p>Versión {versionTerminosOpiniones}. Al enviar una calificación o comentario, aceptás estas condiciones.</p>
       <ol>
         <li>Publicá solo una experiencia real relacionada con los servicios de Rocío. Tu calificación y comentario serán visibles públicamente.</li>
+        <li>Si publicás como invitado, tenés que escribir tu nombre y apellido en un solo campo. Ese nombre será visible junto a tu opinión.</li>
         <li>Si usás Google o Facebook, autorizás que se muestre junto a la opinión el nombre y la foto pública obtenidos del proveedor. El correo no se muestra.</li>
         <li>Al publicar, autorizás que la calificación, el nombre visible y el comentario (si escribís uno) se envíen por correo a Rocío y a quienes administran el sitio para avisarles de la nueva opinión. No se envían el correo de tu cuenta ni credenciales.</li>
         <li>No publiques amenazas, acoso, discriminación, contenido sexual, spam, suplantaciones ni datos personales propios o de terceros. No subas información médica o sensible.</li>
