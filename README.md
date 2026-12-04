@@ -202,14 +202,14 @@ social, configurá también `EXPO_PUBLIC_SUPABASE_URL` y
 `EXPO_PUBLIC_SUPABASE_ANON_KEY` (la clave pública/anon, nunca la service role).
 En EAS, agregá esas dos variables al entorno `preview` y `production`.
 
-Google y Facebook se autentican mediante Supabase Auth. Habilitá ambos
-proveedores en **Authentication → Sign In / Providers** e ingresá allí sus
-credenciales OAuth; no las guardes en el repositorio ni en la app. En
+Google se autentica mediante Supabase Auth. Facebook no se ofrece actualmente
+como opción de inicio de sesión hasta que la app pueda completar los requisitos
+de Meta. Habilitá Google en **Authentication → Sign In / Providers** e ingresá
+allí sus credenciales OAuth; no las guardes en el repositorio ni en la app. En
 **Authentication → URL Configuration**, permití
 `rocio-masajes://auth/callback`, la URL local `http://localhost:5173/**` y el
-dominio de Netlify (por ejemplo `https://<sitio>.netlify.app/**`). En las
-consolas de Google y Meta, configurá
-como URI de redirección OAuth de Supabase:
+dominio de Netlify (por ejemplo `https://<sitio>.netlify.app/**`). En la consola
+de Google, configurá como URI de redirección OAuth de Supabase:
 `https://<PROJECT_REF>.supabase.co/auth/v1/callback`. La app conserva la sesión
 en el dispositivo; al volver, muestra la cuenta activa y permite cerrar sesión.
 En Google Auth Platform → Branding, configurá el nombre y el logo como
@@ -230,12 +230,14 @@ Vercel.
 Antes de publicar capturas antiguas, obtené permiso y ocultá nombres, teléfonos,
 fotos de perfil u otros datos personales. Publicá imágenes de clientes solo con
 su autorización. No se suben las fotos ni la base local a GitHub. Revisá las
-imágenes antes de volver a cargarlas a Supabase Storage. La app incluye acceso
-social con Google y Facebook una vez configurados los proveedores de Supabase;
-la sesión se conserva en el dispositivo y las opiniones siguen pudiéndose
-publicar sin cuenta. Cuando una persona publica con Google o Facebook, la API
-valida la sesión con Supabase y usa el nombre, la foto y el proveedor verificados;
-el correo no se guarda ni se muestra. Para aplicar el nuevo esquema de opiniones
+imágenes antes de volver a cargarlas a Supabase Storage. La app ofrece acceso
+social con Google; Facebook se retiró temporalmente de la interfaz hasta
+completar los requisitos de Meta. Las sesiones de Facebook ya iniciadas pueden
+seguir usándose hasta cerrarlas o revocarlas. Las opiniones siguen pudiéndose
+publicar sin cuenta. Cuando una persona publica con Google o con una sesión de
+Facebook previa, la API valida la sesión con Supabase y usa el nombre, la foto y
+el proveedor verificados; el correo no se guarda ni se muestra. Para aplicar el
+nuevo esquema de opiniones
 y el orden de servicios en producción, ejecutá `npm run db:migrate:deploy` desde
 `backend` con las variables de producción antes de habilitar la función.
 

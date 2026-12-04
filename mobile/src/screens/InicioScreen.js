@@ -20,7 +20,6 @@ import { WebView } from 'react-native-webview'
 import { supabase } from '../api/auth'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import AvatarOpinion from '../components/AvatarOpinion'
-import IconoFacebook from '../components/IconoFacebook'
 import IconoGoogle from '../components/IconoGoogle'
 import { useAuth } from '../context/AuthContext'
 import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/autenticacion'
@@ -337,16 +336,6 @@ export default function InicioScreen() {
                     <IconoGoogle />
                     <Text style={styles.authButtonText}>{cargandoAutenticacion ? 'Conectando…' : 'Continuar con Google'}</Text>
                   </Pressable>
-                  <Pressable
-                    accessibilityLabel="Continuar con Facebook"
-                    accessibilityRole="button"
-                    disabled={cargandoAutenticacion}
-                    onPress={() => iniciarSesionProveedor('facebook')}
-                    style={[styles.authButton, cargandoAutenticacion && styles.buttonDisabled]}
-                  >
-                    <IconoFacebook />
-                    <Text style={styles.authButtonText}>{cargandoAutenticacion ? 'Conectando…' : 'Continuar con Facebook'}</Text>
-                  </Pressable>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -577,10 +566,6 @@ export default function InicioScreen() {
                     <Pressable accessibilityLabel="Continuar con Google" accessibilityRole="button" disabled={cargandoAutenticacion} onPress={() => iniciarSesionProveedor('google')} style={[styles.authButton, styles.reviewProviderButton]}>
                       <IconoGoogle />
                       <Text style={styles.authButtonText}>Continuar con Google</Text>
-                    </Pressable>
-                    <Pressable accessibilityLabel="Continuar con Facebook" accessibilityRole="button" disabled={cargandoAutenticacion} onPress={() => iniciarSesionProveedor('facebook')} style={[styles.authButton, styles.reviewProviderButton]}>
-                      <IconoFacebook />
-                      <Text style={styles.authButtonText}>Continuar con Facebook</Text>
                     </Pressable>
                   </View>
                 ) : (

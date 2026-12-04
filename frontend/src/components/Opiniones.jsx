@@ -226,13 +226,6 @@ export default function Opiniones() {
                   </svg>
                   {autenticacionPendiente ? 'Conectando…' : 'Continuar con Google'}
                 </button>
-                <button disabled={autenticacionPendiente || !supabase} onClick={() => iniciarSesionSocial('facebook')} type="button">
-                  {/* Facebook f path from Font Awesome Free 6.7.2, CC BY 4.0: https://fontawesome.com/license/free (recolored to Facebook blue). */}
-                  <svg aria-hidden="true" className="review-provider-icon review-provider-facebook" viewBox="0 0 320 512">
-                    <path d="M80 299.3V512h116V299.3h86.5l18-97.8H196v-34.6c0-51.7 20.3-71.5 72.7-71.5 16.3 0 29.4.4 37 1.2V7.9C291.4 4 256.4 0 236.2 0 129.3 0 80 50.5 80 159.4v42.1H14v97.8h66Z" fill="#1877F2" />
-                  </svg>
-                  Continuar con Facebook
-                </button>
               </div>
               {!supabase && <small>El inicio social estará disponible cuando se configure Supabase en la web.</small>}
             </div>

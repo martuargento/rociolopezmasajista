@@ -152,12 +152,11 @@ export function PaginaEliminarCuenta() {
         <div className="legal-actions">
           <p>Iniciá sesión con el proveedor que usaste al publicar para verificar la solicitud.</p>
           <button className="button button-primary" disabled={procesando || !supabase} onClick={() => iniciarSesion('google')} type="button">Continuar con Google</button>
-          <button className="button" disabled={procesando || !supabase} onClick={() => iniciarSesion('facebook')} type="button">Continuar con Facebook</button>
         </div>
       )}
       {errorSolicitud && <p className="form-error" role="alert">{errorSolicitud}</p>}
       {mensaje && <p className="form-success" role="status">{mensaje}</p>}
-      <p>Si no podés acceder a tu proveedor, solicitá ayuda en <a href={`mailto:${correoContacto}?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta`}>{correoContacto}</a>. Incluí el nombre de la cuenta y la información necesaria para localizar tus opiniones; no envíes contraseñas.</p>
+      <p>Si no podés acceder a tu proveedor, incluida una cuenta de Facebook sin una sesión activa, solicitá ayuda en <a href={`mailto:${correoContacto}?subject=Solicitud%20de%20eliminaci%C3%B3n%20de%20cuenta`}>{correoContacto}</a>. Incluí el nombre de la cuenta y la información necesaria para localizar tus opiniones; no envíes contraseñas.</p>
     </DisposicionLegal>
   )
 }
