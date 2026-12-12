@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import SeccionReservaTurno from '../components/SeccionReservaTurno'
-import SeccionGaleria from '../components/SeccionGaleria'
 import SeccionOpiniones from '../components/SeccionOpiniones'
-import SeccionTestimonios from '../components/SeccionTestimonios'
-import VisorContenido from '../components/VisorContenido'
+import SeccionesContenido from '../components/SeccionesContenido'
 import { obtenerPresentacionServicio } from '../utils/servicios'
 import { crearEnlaceWhatsApp } from '../utils/whatsapp'
 
@@ -13,7 +11,6 @@ function Inicio() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [servicios, setServicios] = useState([])
   const [imagenesDestacadas, setImagenesDestacadas] = useState([])
-  const [visorContenido, setVisorContenido] = useState(null)
   const [errorServicios, setErrorServicios] = useState('')
 
   useEffect(() => {
@@ -39,13 +36,6 @@ function Inicio() {
   const destacadasPorCategoria = Object.fromEntries(
     imagenesDestacadas.map((elemento) => [elemento.category, elemento]),
   )
-
-  const abrirVisorContenido = useCallback((elementos, indice) => {
-    setVisorContenido({ elementos, indice })
-  }, [])
-  const cerrarVisorContenido = useCallback(() => {
-    setVisorContenido(null)
-  }, [])
 
   function abrirDialogoTurno(servicio) {
     const servicioElegido = servicio || servicios[0]
@@ -237,26 +227,7 @@ function Inicio() {
           </div>
         </section>
 
-        <section className="seccion-galeria section-wrap" id="galeria">
-          <div className="section-label"><span>04</span> EL ESPACIO Y SU HISTORIA</div>
-          <div className="encabezado-galeria">
-            <h2>Un poquito <em>de este lugar.</em></h2>
-            <p>El gabinete, las sesiones y la formación profesional, en imágenes.</p>
-          </div>
-          <SeccionGaleria onAbrirVisor={abrirVisorContenido} />
-        </section>
-
-        <section className="legacy-section" id="testimonios">
-          <div className="section-wrap legacy-inner">
-            <span className="legacy-flower" aria-hidden="true">✳</span>
-            <div className="section-label"><span>05</span> PALABRAS QUE ACOMPAÑAN</div>
-            <h2>Las experiencias de quienes<br /><em>ya pasaron por acá.</em></h2>
-            <p>
-              Mensajes antiguos de WhatsApp y Facebook, presentados como testimonios y separados de las nuevas opiniones con estrellas.
-            </p>
-            <SeccionTestimonios onAbrirVisor={abrirVisorContenido} />
-          </div>
-        </section>
+        <SeccionesContenido />
 
         <SeccionOpiniones />
 
@@ -312,13 +283,6 @@ function Inicio() {
         servicioSeleccionado={servicioSeleccionado}
         servicios={servicios}
       />
-      {visorContenido && (
-        <VisorContenido
-          elementos={visorContenido.elementos}
-          indiceInicial={visorContenido.indice}
-          onCerrar={cerrarVisorContenido}
-        />
-      )}
     </>
   )
 }

@@ -5,10 +5,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import IconoGoogle from '../components/IconoGoogle'
 import SeccionOpiniones from '../components/SeccionOpiniones'
-import SeccionGaleria from '../components/SeccionGaleria'
 import SeccionReservaTurno from '../components/SeccionReservaTurno'
-import SeccionTestimonios from '../components/SeccionTestimonios'
-import VisorContenido from '../components/VisorContenido'
+import SeccionesContenido from '../components/SeccionesContenido'
 import { useAuth } from '../context/AuthContext'
 import { estilosInicio } from '../theme/estilosInicio'
 import { urlSitioPublico } from '../utils/configuracion'
@@ -18,7 +16,6 @@ export default function InicioScreen({ navigation }) {
   const [errorServicios, setErrorServicios] = useState('')
   const [imagenDestacada, setImagenDestacada] = useState(null)
   const [errorImagenDestacada, setErrorImagenDestacada] = useState('')
-  const [visorContenido, setVisorContenido] = useState(null)
   const {
     usuario: usuarioAutenticado,
     mensaje: mensajeAutenticacion,
@@ -49,14 +46,6 @@ export default function InicioScreen({ navigation }) {
     return () => { activo = false }
   }, [])
 
-  function abrirVisorContenido(elementos, indice) {
-    setVisorContenido({ elementos, indice })
-  }
-
-  function cerrarVisorContenido() {
-    setVisorContenido(null)
-  }
-
   async function abrirPaginaLegal(ruta) {
     try {
       await Linking.openURL(`${urlSitioPublico}${ruta}`)
@@ -68,7 +57,7 @@ export default function InicioScreen({ navigation }) {
   return (
     <GestureHandlerRootView style={estilosInicio.gestureRoot}>
       <SafeAreaView style={estilosInicio.safe}>
-        <StatusBar style={visorContenido ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
         <ScrollView contentContainerStyle={mostrarAccesoInvitado ? estilosInicio.authGateScroll : estilosInicio.content}>
           {mostrarAccesoInvitado ? (
             <View style={estilosInicio.authGate}>
@@ -162,8 +151,7 @@ export default function InicioScreen({ navigation }) {
               </View>
 
               <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
-              <SeccionGaleria onAbrirVisor={abrirVisorContenido} />
-              <SeccionTestimonios onAbrirVisor={abrirVisorContenido} />
+              <SeccionesContenido />
               <SeccionOpiniones
                 onAbrirPaginaLegal={abrirPaginaLegal}
               />
@@ -192,13 +180,6 @@ export default function InicioScreen({ navigation }) {
             </>
           )}
         </ScrollView>
-        {visorContenido && (
-          <VisorContenido
-            elementos={visorContenido.elementos}
-            indiceInicial={visorContenido.indice}
-            onCerrar={cerrarVisorContenido}
-          />
-        )}
       </SafeAreaView>
     </GestureHandlerRootView>
   )
