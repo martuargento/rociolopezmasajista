@@ -1,23 +1,37 @@
-const urlBaseApi = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '')
+import axios from 'axios'
+import { Platform } from 'react-native'
+
+const urlBaseApi = (
+  process.env.EXPO_PUBLIC_API_URL
+  || (Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000')
+).replace(/\/+$/, '')
+
+const api = axios.create({
+  baseURL: urlBaseApi,
+  timeout: 15000,
+})
 
 export async function solicitarApi(ruta, opciones = {}) {
-  const { token, ...opcionesSolicitud } = opciones
-  const encabezados = {
-    ...(opciones.body ? { 'Content-Type': 'application/json' } : {}),
-    ...opciones.headers,
+  const { token, body, ...opcionesSolicitud } = opciones
+  try {
+    const respuesta = await api.request({
+      ...opcionesSolicitud,
+      url: ruta,
+      data: body,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...opcionesSolicitud.headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+    if (respuesta.status === 204) return null
+    return respuesta.data
+  } catch (error) {
+    const estado = error.response?.status
+    const mensaje = error.response?.data?.error
+      || (estado ? `La solicitud falló (${estado}).` : error.message)
+    throw new Error(mensaje)
   }
-  if (token) encabezados.Authorization = `Bearer ${token}`
-
-  const respuesta = await fetch(`${urlBaseApi}${ruta}`, {
-    ...opcionesSolicitud,
-    headers: encabezados,
-    body: opciones.body ? JSON.stringify(opciones.body) : undefined,
-  })
-
-  if (respuesta.status === 204) return null
-  const datos = await respuesta.json()
-  if (!respuesta.ok) throw new Error(datos.error || `La solicitud falló (${respuesta.status}).`)
-  return datos
 }
 
 export function urlImagenApi(url) {

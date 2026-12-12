@@ -1,39 +1,206 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import {
-  Animated,
-  FlatList,
-  Image,
-  Linking,
-  Modal,
-  Pressable,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, FlatList, Image, Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { GestureHandlerRootView, PinchGestureHandler, State } from 'react-native-gesture-handler'
-import { WebView } from 'react-native-webview'
 import { supabase } from '../api/auth'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import AvatarOpinion from '../components/AvatarOpinion'
 import IconoGoogle from '../components/IconoGoogle'
 import { useAuth } from '../context/AuthContext'
+import { colores } from '../theme/colores'
 import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/autenticacion'
 import {
   numeroWhatsApp,
-  urlAdministracion,
   urlSitioPublico,
   versionTerminosOpiniones,
 } from '../utils/configuracion'
 import { etiquetasCategoria, obtenerPresentacionServicio, opcionesHorarios } from '../utils/servicios'
 
-export default function InicioScreen() {
+const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' })
+const formatoHorario = new Intl.DateTimeFormat('es-AR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+const formatoPrecio = new Intl.NumberFormat('es-AR', {
+  style: 'currency',
+  currency: 'ARS',
+  maximumFractionDigits: 0,
+})
+
+const SeccionReservaTurno = memo(function SeccionReservaTurno({ servicios, errorServicios }) {
+  const [servicioSeleccionadoId, setServicioSeleccionadoId] = useState(null)
+  const [nombre, setNombre] = useState('')
+  const [fecha, setFecha] = useState(null)
+  const [horario, setHorario] = useState(null)
+  const [mensaje, setMensaje] = useState('')
+  const [selectorHorarioVisible, setSelectorHorarioVisible] = useState(false)
+  const servicioSeleccionado = servicios.find((servicio) => servicio.id === servicioSeleccionadoId)
+    || servicios[0]
+    || null
+  const horarioSeleccionado = horario
+    ? `${String(horario.getHours()).padStart(2, '0')}:${String(horario.getMinutes()).padStart(2, '0')}`
+    : null
+
+  function elegirFecha() {
+    DateTimePickerAndroid.open({
+      value: fecha || new Date(),
+      mode: 'date',
+      minimumDate: new Date(),
+      onChange(evento, valor) {
+        if (evento.type === 'set' && valor) setFecha(valor)
+      },
+    })
+  }
+
+  function seleccionarHorario(valor) {
+    const [horas, minutos] = valor.split(':').map(Number)
+    const horarioElegido = new Date(fecha || new Date())
+    horarioElegido.setHours(horas, minutos, 0, 0)
+    setHorario(horarioElegido)
+    setSelectorHorarioVisible(false)
+  }
+
+  async function solicitarTurno() {
+    if (!servicioSeleccionado || !fecha || !horario) {
+      setMensaje('Elegí un servicio, un día y un horario.')
+      return
+    }
+
+    const lineasMensaje = [
+      'Hola Rocío, quisiera consultar por un turno:',
+      `• Servicio: ${obtenerPresentacionServicio(servicioSeleccionado).nombre} (${servicioSeleccionado.durationMinutes} min)`,
+      servicioSeleccionado.priceArs > 0
+        ? `• Precio publicado: ${formatoPrecio.format(servicioSeleccionado.priceArs)}`
+        : '• Precio: a confirmar',
+      `• Día: ${formatoFecha.format(fecha)}`,
+      `• Horario preferido: ${formatoHorario.format(horario)}`,
+      nombre.trim() ? `• Mi nombre: ${nombre.trim()}` : '',
+      '',
+      'Entiendo que el turno queda sujeto a confirmación.',
+    ].filter(Boolean)
+    const enlace = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(lineasMensaje.join('\n'))}`
+    try {
+      setMensaje('')
+      await Linking.openURL(enlace)
+      void registrarEvento('booking_click')
+    } catch (errorSolicitud) {
+      setMensaje('No se pudo abrir WhatsApp. Revisá que esté disponible en el dispositivo.')
+    }
+  }
+
+  return (
+    <>
+      <View style={styles.section}>
+        <Text style={styles.sectionKicker}>ELEGÍ TU PAUSA</Text>
+        <Text style={styles.sectionTitle}>Un masaje, <Text style={styles.italic}>a tu manera.</Text></Text>
+        {!!errorServicios && <Text accessibilityRole="alert" style={styles.error}>{errorServicios}</Text>}
+        {servicios.map((servicio) => {
+          const activo = (servicioSeleccionado?.id ?? servicios[0]?.id) === servicio.id
+          const presentacionServicio = obtenerPresentacionServicio(servicio)
+          return (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: activo }}
+              key={servicio.id}
+              onPress={() => setServicioSeleccionadoId(servicio.id)}
+              style={[styles.service, activo && styles.serviceActive]}
+            >
+              <View style={styles.serviceHeader}>
+                <Text style={styles.serviceName}>{presentacionServicio.nombre}</Text>
+                <Text style={styles.serviceDuration}>{servicio.durationMinutes} min</Text>
+              </View>
+              <Text style={styles.serviceDetail}>{presentacionServicio.descripcion}</Text>
+              <Text style={styles.price}>{servicio.priceArs > 0
+                ? formatoPrecio.format(servicio.priceArs)
+                : 'Precio a consultar'}</Text>
+            </Pressable>
+          )
+        })}
+        {!errorServicios && servicios.length === 0 && <Text style={styles.priceNote}>Cargando servicios…</Text>}
+        <Text style={styles.priceNote}>El valor se confirma por WhatsApp si todavía no fue publicado.</Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionKicker}>PEDÍ TU TURNO</Text>
+        <Text style={styles.sectionTitle}>¿Cuándo te gustaría venir?</Text>
+        <Text style={styles.fieldLabel}>Día que preferís</Text>
+        <Pressable accessibilityLabel="Elegir día" accessibilityRole="button" onPress={elegirFecha} style={styles.picker}>
+          <Text style={fecha ? styles.pickerValue : styles.pickerPlaceholder}>
+            {fecha ? formatoFecha.format(fecha) : 'Elegí una fecha'}
+          </Text>
+          <Text style={styles.pickerIcon}>▦</Text>
+        </Pressable>
+        <Text style={styles.fieldLabel}>Horario preferido</Text>
+        <Pressable accessibilityLabel="Elegir horario" accessibilityRole="button" onPress={() => setSelectorHorarioVisible(true)} style={styles.picker}>
+          <Text style={horario ? styles.pickerValue : styles.pickerPlaceholder}>
+            {horario ? formatoHorario.format(horario) : 'Elegí un horario'}
+          </Text>
+          <Text style={styles.pickerIcon}>◷</Text>
+        </Pressable>
+        <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
+        <TextInput
+          accessibilityLabel="Tu nombre, opcional"
+          autoComplete="name"
+          onChangeText={setNombre}
+          placeholder="¿Cómo te llamás?"
+          placeholderTextColor={colores.textoPlaceholder}
+          style={styles.input}
+          value={nombre}
+        />
+        {!!mensaje && <Text accessibilityRole="alert" style={styles.error}>{mensaje}</Text>}
+        <Pressable accessibilityRole="button" disabled={!servicioSeleccionado} onPress={solicitarTurno} style={[styles.button, !servicioSeleccionado && styles.buttonDisabled]}>
+          <Text style={styles.buttonText}>{servicioSeleccionado ? 'Pedir turno por WhatsApp ↗' : 'Cargando servicios…'}</Text>
+        </Pressable>
+        <Text style={styles.note}>Enviar la consulta no confirma una reserva.</Text>
+      </View>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setSelectorHorarioVisible(false)}
+        transparent
+        visible={selectorHorarioVisible}
+      >
+        <View style={styles.timePickerBackdrop}>
+          <View style={styles.timePickerCard}>
+            <Text style={styles.timePickerTitle}>Elegí un horario</Text>
+            <Text style={styles.timePickerNote}>Disponible de 07:00 a 21:00, cada 30 minutos.</Text>
+            <FlatList
+              columnWrapperStyle={styles.timePickerRow}
+              data={opcionesHorarios}
+              keyExtractor={(elemento) => elemento}
+              numColumns={3}
+              style={styles.timePickerList}
+              renderItem={({ item: elemento }) => {
+                const activo = horarioSeleccionado === elemento
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: activo }}
+                    onPress={() => seleccionarHorario(elemento)}
+                    style={[styles.timeOption, activo && styles.timeOptionActive]}
+                  >
+                    <Text style={[styles.timeOptionText, activo && styles.timeOptionTextActive]}>{elemento}</Text>
+                  </Pressable>
+                )
+              }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSelectorHorarioVisible(false)}
+              style={styles.timePickerCancel}
+            >
+              <Text style={styles.timePickerCancelText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </>
+  )
+})
+
+export default function InicioScreen({ navigation }) {
   const [servicios, setServicios] = useState([])
-  const [servicioSeleccionado, setServicioSeleccionado] = useState(null)
   const [errorServicios, setErrorServicios] = useState('')
   const [imagenDestacada, setImagenDestacada] = useState(null)
   const [galeria, setGaleria] = useState([])
@@ -41,10 +208,6 @@ export default function InicioScreen() {
   const [visorImagenes, setVisorImagenes] = useState(null)
   const [opiniones, setOpiniones] = useState([])
   const [errorContenido, setErrorContenido] = useState('')
-  const [nombre, setNombre] = useState('')
-  const [fecha, setFecha] = useState(null)
-  const [horario, setHorario] = useState(null)
-  const [mensaje, setMensaje] = useState('')
   const [nombreOpinion, setNombreOpinion] = useState('')
   const [comentarioOpinion, setComentarioOpinion] = useState('')
   const [calificacionOpinion, setCalificacionOpinion] = useState(5)
@@ -68,8 +231,6 @@ export default function InicioScreen() {
   const zoomBase = useRef(new Animated.Value(1)).current
   const zoomPellizco = useRef(new Animated.Value(1)).current
   const escalaImagen = useMemo(() => Animated.multiply(zoomBase, zoomPellizco), [zoomBase, zoomPellizco])
-  const [selectorHorarioVisible, setSelectorHorarioVisible] = useState(false)
-  const [panelAdministracionVisible, setPanelAdministracionVisible] = useState(false)
 
   useEffect(() => {
     let activo = true
@@ -77,7 +238,6 @@ export default function InicioScreen() {
       .then((elementos) => {
         if (!activo) return
         setServicios(elementos)
-        setServicioSeleccionado(elementos[0] || null)
       })
       .catch((errorSolicitud) => { if (activo) setErrorServicios(errorSolicitud.message) })
     solicitarApi('/api/contenido/destacado')
@@ -133,29 +293,6 @@ export default function InicioScreen() {
     })
   }
 
-  function elegirFecha() {
-    DateTimePickerAndroid.open({
-      value: fecha || new Date(),
-      mode: 'date',
-      minimumDate: new Date(),
-      onChange(evento, valor) {
-        if (evento.type === 'set' && valor) setFecha(valor)
-      },
-    })
-  }
-
-  function elegirHorario() {
-    setSelectorHorarioVisible(true)
-  }
-
-  function seleccionarHorario(valor) {
-    const [horas, minutos] = valor.split(':').map(Number)
-    const horarioElegido = new Date(fecha || new Date())
-    horarioElegido.setHours(horas, minutos, 0, 0)
-    setHorario(horarioElegido)
-    setSelectorHorarioVisible(false)
-  }
-
   async function abrirPaginaLegal(ruta) {
     try {
       await Linking.openURL(`${urlSitioPublico}${ruta}`)
@@ -206,40 +343,6 @@ export default function InicioScreen() {
     const desplazamientoY = evento.nativeEvent.pageY - inicio.y
     if (Math.abs(desplazamientoX) < 50 || Math.abs(desplazamientoX) <= Math.abs(desplazamientoY)) return
     moverVisorImagenes(desplazamientoX < 0 ? 1 : -1)
-  }
-
-  async function solicitarTurno() {
-    if (!servicioSeleccionado || !fecha || !horario) {
-      setMensaje('Elegí un servicio, un día y un horario.')
-      return
-    }
-
-    const fechaFormateada = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' }).format(fecha)
-    const horarioFormateado = new Intl.DateTimeFormat('es-AR', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).format(horario)
-    const lineasMensaje = [
-      'Hola Rocío, quisiera consultar por un turno:',
-      `• Servicio: ${obtenerPresentacionServicio(servicioSeleccionado).nombre} (${servicioSeleccionado.durationMinutes} min)`,
-      servicioSeleccionado.priceArs > 0
-        ? `• Precio publicado: ${new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(servicioSeleccionado.priceArs)}`
-        : '• Precio: a confirmar',
-      `• Día: ${fechaFormateada}`,
-      `• Horario preferido: ${horarioFormateado}`,
-      nombre.trim() ? `• Mi nombre: ${nombre.trim()}` : '',
-      '',
-      'Entiendo que el turno queda sujeto a confirmación.',
-    ].filter(Boolean)
-    const enlace = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(lineasMensaje.join('\n'))}`
-    try {
-      setMensaje('')
-      await Linking.openURL(enlace)
-      void registrarEvento('booking_click')
-    } catch (errorSolicitud) {
-      setMensaje('No se pudo abrir WhatsApp. Revisá que esté disponible en el dispositivo.')
-    }
   }
 
   async function publicarOpinion() {
@@ -297,10 +400,6 @@ export default function InicioScreen() {
   const nombreUsuarioAutenticado = usuarioAutenticado ? obtenerNombreUsuario(usuarioAutenticado) : ''
   const urlAvatarUsuario = usuarioAutenticado?.user_metadata?.avatar_url || usuarioAutenticado?.user_metadata?.picture || ''
   const mostrarAccesoInvitado = !usuarioAutenticado && !accesoInvitado
-  const horarioSeleccionado = horario
-    ? `${String(horario.getHours()).padStart(2, '0')}:${String(horario.getMinutes()).padStart(2, '0')}`
-    : null
-
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
     <SafeAreaView style={styles.safe}>
@@ -366,7 +465,7 @@ export default function InicioScreen() {
               <Pressable
                 accessibilityLabel="Abrir administración"
                 accessibilityRole="button"
-                onPress={() => setPanelAdministracionVisible(true)}
+                onPress={() => navigation.navigate('Administracion')}
                 style={styles.adminEntry}
               >
                 <Text style={styles.adminEntryText}>Admin</Text>
@@ -396,71 +495,7 @@ export default function InicioScreen() {
           )}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionKicker}>ELEGÍ TU PAUSA</Text>
-          <Text style={styles.sectionTitle}>Un masaje, <Text style={styles.italic}>a tu manera.</Text></Text>
-          {!!errorServicios && <Text accessibilityRole="alert" style={styles.error}>{errorServicios}</Text>}
-          {servicios.map((servicio) => {
-            const activo = servicioSeleccionado?.id === servicio.id
-            const presentacionServicio = obtenerPresentacionServicio(servicio)
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: activo }}
-                key={servicio.id}
-                onPress={() => setServicioSeleccionado(servicio)}
-                style={[styles.service, activo && styles.serviceActive]}
-              >
-                <View style={styles.serviceHeader}>
-                  <Text style={styles.serviceName}>{presentacionServicio.nombre}</Text>
-                  <Text style={styles.serviceDuration}>{servicio.durationMinutes} min</Text>
-                </View>
-                <Text style={styles.serviceDetail}>{presentacionServicio.descripcion}</Text>
-                <Text style={styles.price}>{servicio.priceArs > 0
-                  ? new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(servicio.priceArs)
-                  : 'Precio a consultar'}</Text>
-              </Pressable>
-            )
-          })}
-          {!errorServicios && servicios.length === 0 && <Text style={styles.priceNote}>Cargando servicios…</Text>}
-          <Text style={styles.priceNote}>El valor se confirma por WhatsApp si todavía no fue publicado.</Text>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionKicker}>PEDÍ TU TURNO</Text>
-          <Text style={styles.sectionTitle}>¿Cuándo te gustaría venir?</Text>
-          <Text style={styles.fieldLabel}>Día que preferís</Text>
-          <Pressable accessibilityLabel="Elegir día" accessibilityRole="button" onPress={elegirFecha} style={styles.picker}>
-            <Text style={fecha ? styles.pickerValue : styles.pickerPlaceholder}>
-              {fecha ? new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' }).format(fecha) : 'Elegí una fecha'}
-            </Text>
-            <Text style={styles.pickerIcon}>▦</Text>
-          </Pressable>
-          <Text style={styles.fieldLabel}>Horario preferido</Text>
-          <Pressable accessibilityLabel="Elegir horario" accessibilityRole="button" onPress={elegirHorario} style={styles.picker}>
-            <Text style={horario ? styles.pickerValue : styles.pickerPlaceholder}>
-              {horario
-                ? new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }).format(horario)
-                : 'Elegí un horario'}
-            </Text>
-            <Text style={styles.pickerIcon}>◷</Text>
-          </Pressable>
-          <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
-          <TextInput
-            accessibilityLabel="Tu nombre, opcional"
-            autoComplete="name"
-            onChangeText={setNombre}
-            placeholder="¿Cómo te llamás?"
-            placeholderTextColor="#8a8e84"
-            style={styles.input}
-            value={nombre}
-          />
-          {!!mensaje && <Text accessibilityRole="alert" style={styles.error}>{mensaje}</Text>}
-          <Pressable accessibilityRole="button" disabled={!servicioSeleccionado} onPress={solicitarTurno} style={[styles.button, !servicioSeleccionado && styles.buttonDisabled]}>
-            <Text style={styles.buttonText}>{servicioSeleccionado ? 'Pedir turno por WhatsApp ↗' : 'Cargando servicios…'}</Text>
-          </Pressable>
-          <Text style={styles.note}>Enviar la consulta no confirma una reserva.</Text>
-        </View>
+        <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
 
         <View style={styles.section}>
           <Text style={styles.sectionKicker}>EL ESPACIO Y SU HISTORIA</Text>
@@ -579,14 +614,14 @@ export default function InicioScreen() {
                 maxLength={80}
                 onChangeText={setNombreOpinion}
                 placeholder="Ej.: María Pérez"
-                placeholderTextColor="#8a8e84"
+                placeholderTextColor={colores.textoPlaceholder}
                 style={styles.input}
                 value={nombreOpinion}
               />
             </>
           )}
           <Text style={styles.fieldLabel}>Tu comentario (opcional)</Text>
-          <TextInput maxLength={1200} multiline onChangeText={setComentarioOpinion} placeholder="Contanos tu experiencia" placeholderTextColor="#8a8e84" style={[styles.input, styles.reviewInput]} value={comentarioOpinion} />
+          <TextInput maxLength={1200} multiline onChangeText={setComentarioOpinion} placeholder="Contanos tu experiencia" placeholderTextColor={colores.textoPlaceholder} style={[styles.input, styles.reviewInput]} value={comentarioOpinion} />
           {!!mensajeOpinion && <Text accessibilityRole="alert" style={styles.error}>{mensajeOpinion}</Text>}
           <Pressable
             accessibilityRole="checkbox"
@@ -644,71 +679,6 @@ export default function InicioScreen() {
           </>
         )}
       </ScrollView>
-      <Modal
-        animationType="slide"
-        onRequestClose={() => setPanelAdministracionVisible(false)}
-        visible={panelAdministracionVisible}
-      >
-        <SafeAreaView style={styles.adminPanel}>
-          <View style={styles.adminPanelHeader}>
-            <Text style={styles.adminPanelTitle}>Administración</Text>
-            <Pressable
-              accessibilityLabel="Cerrar administración"
-              accessibilityRole="button"
-              onPress={() => setPanelAdministracionVisible(false)}
-              style={styles.adminPanelClose}
-            >
-              <Text style={styles.adminPanelCloseText}>Cerrar</Text>
-            </Pressable>
-          </View>
-          <WebView
-            domStorageEnabled
-            javaScriptEnabled
-            source={{ uri: urlAdministracion }}
-            style={styles.adminWebView}
-          />
-        </SafeAreaView>
-      </Modal>
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setSelectorHorarioVisible(false)}
-        transparent
-        visible={selectorHorarioVisible}
-      >
-        <View style={styles.timePickerBackdrop}>
-          <View style={styles.timePickerCard}>
-            <Text style={styles.timePickerTitle}>Elegí un horario</Text>
-            <Text style={styles.timePickerNote}>Disponible de 07:00 a 21:00, cada 30 minutos.</Text>
-            <FlatList
-              columnWrapperStyle={styles.timePickerRow}
-              data={opcionesHorarios}
-              keyExtractor={(elemento) => elemento}
-              numColumns={3}
-              style={styles.timePickerList}
-              renderItem={({ item: elemento }) => {
-                const activo = horarioSeleccionado === elemento
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: activo }}
-                    onPress={() => seleccionarHorario(elemento)}
-                    style={[styles.timeOption, activo && styles.timeOptionActive]}
-                  >
-                    <Text style={[styles.timeOptionText, activo && styles.timeOptionTextActive]}>{elemento}</Text>
-                  </Pressable>
-                )
-              }}
-            />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSelectorHorarioVisible(false)}
-              style={styles.timePickerCancel}
-            >
-              <Text style={styles.timePickerCancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
       <Modal
         animationType="fade"
         onRequestClose={() => setVisorImagenes(null)}
@@ -783,126 +753,120 @@ export default function InicioScreen() {
 
 const styles = StyleSheet.create({
   gestureRoot: { flex: 1 },
-  safe: { flex: 1, backgroundColor: '#f6f3eb' },
+  safe: { flex: 1, backgroundColor: colores.fondo },
   content: { paddingBottom: 30 },
   authGateScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
-  authGate: { marginHorizontal: 22, padding: 24, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e1e2d7' },
+  authGate: { marginHorizontal: 22, padding: 24, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeSuave },
   authGateBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, marginBottom: 21 },
   logo: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
   logoImage: { width: 40, height: 34 },
-  authGateTitle: { color: '#23332d', fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
-  authGateDescription: { color: '#6b756d', fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
-  authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: '#496552' },
-  authGuestButtonText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  header: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: '#e3e1d7' },
+  authGateTitle: { color: colores.texto, fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
+  authGateDescription: { color: colores.textoSecundario, fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
+  authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: colores.primario },
+  authGuestButtonText: { color: colores.textoSobreFondoOscuro, fontSize: 11, fontWeight: '600' },
+  header: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: colores.bordeEncabezado },
   brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  brand: { color: '#23332d', fontSize: 16, fontFamily: 'serif' },
-  brandCaption: { color: '#72796f', fontSize: 8, letterSpacing: 1.6, marginTop: 3 },
-  adminEntry: { paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: '#cbd2c8' },
-  adminEntryText: { color: '#496552', fontSize: 10, fontWeight: '600' },
+  brand: { color: colores.texto, fontSize: 16, fontFamily: 'serif' },
+  brandCaption: { color: colores.textoTerciario, fontSize: 8, letterSpacing: 1.6, marginTop: 3 },
+  adminEntry: { paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: colores.bordeAdministracion },
+  adminEntryText: { color: colores.primario, fontSize: 10, fontWeight: '600' },
   authButtons: { gap: 8, marginTop: 12 },
-  authButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6' },
-  authButtonText: { color: '#34443a', fontSize: 11, fontWeight: '600', flexShrink: 1 },
+  authButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara },
+  authButtonText: { color: colores.textoBoton, fontSize: 11, fontWeight: '600', flexShrink: 1 },
   reviewProviderButton: { flex: 1, paddingHorizontal: 7 },
-  authFootnote: { color: '#858a80', fontSize: 10, lineHeight: 15, marginTop: 14, textAlign: 'center' },
+  authFootnote: { color: colores.textoTenue, fontSize: 10, lineHeight: 15, marginTop: 14, textAlign: 'center' },
   accountAction: { alignSelf: 'center', padding: 10, marginTop: 7 },
-  accountActionText: { color: '#72796f', fontSize: 10, textDecorationLine: 'underline' },
+  accountActionText: { color: colores.textoTerciario, fontSize: 10, textDecorationLine: 'underline' },
   hero: { paddingHorizontal: 24, paddingTop: 45 },
-  kicker: { color: '#496552', fontSize: 9, letterSpacing: 1.6, fontWeight: '600' },
-  title: { color: '#23332d', fontSize: 48, lineHeight: 50, fontFamily: 'serif', marginTop: 22 },
-  italic: { color: '#496552', fontStyle: 'italic' },
-  description: { color: '#6b756d', fontSize: 13, lineHeight: 21, marginTop: 15, maxWidth: 350 },
-  heroArt: { height: 260, marginTop: 26, backgroundColor: '#e4e3d4', overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 },
+  kicker: { color: colores.primario, fontSize: 9, letterSpacing: 1.6, fontWeight: '600' },
+  title: { color: colores.texto, fontSize: 48, lineHeight: 50, fontFamily: 'serif', marginTop: 22 },
+  italic: { color: colores.primario, fontStyle: 'italic' },
+  description: { color: colores.textoSecundario, fontSize: 13, lineHeight: 21, marginTop: 15, maxWidth: 350 },
+  heroArt: { height: 260, marginTop: 26, backgroundColor: colores.fondoHero, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 },
   heroArtPhoto: { paddingBottom: 0, borderTopLeftRadius: 130, borderTopRightRadius: 130 },
-  sun: { width: 118, height: 118, borderRadius: 59, backgroundColor: '#d7a47c', position: 'absolute', top: 35 },
-  stoneBack: { width: 165, height: 54, borderRadius: 80, backgroundColor: '#c4c0ac', position: 'absolute', bottom: 76, transform: [{ rotate: '-5deg' }] },
-  stoneFront: { width: 220, height: 68, borderRadius: 100, backgroundColor: '#a9a995', position: 'absolute', bottom: 28, transform: [{ rotate: '4deg' }] },
-  artLabel: { color: '#526457', fontSize: 8, letterSpacing: 2 },
+  sun: { width: 118, height: 118, borderRadius: 59, backgroundColor: colores.solHero, position: 'absolute', top: 35 },
+  stoneBack: { width: 165, height: 54, borderRadius: 80, backgroundColor: colores.piedraHeroTrasera, position: 'absolute', bottom: 76, transform: [{ rotate: '-5deg' }] },
+  stoneFront: { width: 220, height: 68, borderRadius: 100, backgroundColor: colores.piedraHeroDelantera, position: 'absolute', bottom: 28, transform: [{ rotate: '4deg' }] },
+  artLabel: { color: colores.textoAcento, fontSize: 8, letterSpacing: 2 },
   section: { paddingHorizontal: 24, paddingTop: 47 },
-  sectionKicker: { color: '#496552', fontSize: 9, fontWeight: '600', letterSpacing: 1.6 },
-  sectionTitle: { color: '#23332d', fontSize: 31, lineHeight: 37, fontFamily: 'serif', marginTop: 13, marginBottom: 18 },
-  service: { padding: 17, borderWidth: 1, borderColor: '#deded3', marginBottom: 11, backgroundColor: '#f9f7f1' },
-  serviceActive: { borderColor: '#496552', backgroundColor: '#eef0e7' },
+  sectionKicker: { color: colores.primario, fontSize: 9, fontWeight: '600', letterSpacing: 1.6 },
+  sectionTitle: { color: colores.texto, fontSize: 31, lineHeight: 37, fontFamily: 'serif', marginTop: 13, marginBottom: 18 },
+  service: { padding: 17, borderWidth: 1, borderColor: colores.bordeServicio, marginBottom: 11, backgroundColor: colores.superficieSeccion },
+  serviceActive: { borderColor: colores.primario, backgroundColor: colores.superficieActiva },
   serviceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  serviceName: { color: '#23332d', fontSize: 18, fontFamily: 'serif' },
-  serviceDuration: { color: '#496552', fontSize: 11, fontWeight: '700' },
-  serviceDetail: { color: '#737b72', fontSize: 11, marginTop: 7 },
-  price: { color: '#72796f', fontSize: 10, marginTop: 13 },
-  priceNote: { color: '#858a80', fontSize: 9, lineHeight: 15 },
-  fieldLabel: { color: '#536258', fontSize: 10, fontWeight: '600', marginBottom: 6, marginTop: 10 },
-  input: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6', color: '#23332d', fontSize: 12 },
-  picker: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pickerValue: { color: '#23332d', fontSize: 12 },
-  pickerPlaceholder: { color: '#8a8e84', fontSize: 12 },
-  pickerIcon: { color: '#496552', fontSize: 16 },
-  timePickerBackdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: 'rgba(20, 28, 23, 0.48)' },
-  timePickerCard: { maxHeight: '85%', padding: 19, backgroundColor: '#f6f3eb' },
-  timePickerTitle: { color: '#23332d', fontSize: 22, fontFamily: 'serif' },
-  timePickerNote: { color: '#72796f', fontSize: 10, marginTop: 6 },
+  serviceName: { color: colores.texto, fontSize: 18, fontFamily: 'serif' },
+  serviceDuration: { color: colores.primario, fontSize: 11, fontWeight: '700' },
+  serviceDetail: { color: colores.textoDetalle, fontSize: 11, marginTop: 7 },
+  price: { color: colores.textoTerciario, fontSize: 10, marginTop: 13 },
+  priceNote: { color: colores.textoTenue, fontSize: 9, lineHeight: 15 },
+  fieldLabel: { color: colores.textoFormulario, fontSize: 10, fontWeight: '600', marginBottom: 6, marginTop: 10 },
+  input: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara, color: colores.texto, fontSize: 12 },
+  picker: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pickerValue: { color: colores.texto, fontSize: 12 },
+  pickerPlaceholder: { color: colores.textoPlaceholder, fontSize: 12 },
+  pickerIcon: { color: colores.primario, fontSize: 16 },
+  timePickerBackdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: colores.fondoSelectorHorario },
+  timePickerCard: { maxHeight: '85%', padding: 19, backgroundColor: colores.fondo },
+  timePickerTitle: { color: colores.texto, fontSize: 22, fontFamily: 'serif' },
+  timePickerNote: { color: colores.textoTerciario, fontSize: 10, marginTop: 6 },
   timePickerList: { maxHeight: 330, marginTop: 15 },
   timePickerRow: { justifyContent: 'space-between' },
-  timeOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderWidth: 1, borderColor: '#d6d9cd', backgroundColor: '#fbfaf6' },
-  timeOptionActive: { borderColor: '#496552', backgroundColor: '#496552' },
-  timeOptionText: { color: '#23332d', fontSize: 12 },
-  timeOptionTextActive: { color: '#fff' },
+  timeOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara },
+  timeOptionActive: { borderColor: colores.primario, backgroundColor: colores.primario },
+  timeOptionText: { color: colores.texto, fontSize: 12 },
+  timeOptionTextActive: { color: colores.textoSobreFondoOscuro },
   timePickerCancel: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  timePickerCancelText: { color: '#496552', fontSize: 12, fontWeight: '600' },
-  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: '#496552', marginTop: 15 },
+  timePickerCancelText: { color: colores.primario, fontSize: 12, fontWeight: '600' },
+  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.primario, marginTop: 15 },
   buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: '#fff', fontSize: 11, fontWeight: '600' },
-  note: { color: '#878b80', fontSize: 9, textAlign: 'center', marginTop: 10 },
-  error: { color: '#a44f3c', fontSize: 11, marginTop: 10 },
+  buttonText: { color: colores.textoSobreFondoOscuro, fontSize: 11, fontWeight: '600' },
+  note: { color: colores.textoSutil, fontSize: 9, textAlign: 'center', marginTop: 10 },
+  error: { color: colores.error, fontSize: 11, marginTop: 10 },
   contentStrip: { marginTop: 8 },
-  contentCard: { width: 230, marginRight: 12, paddingBottom: 10, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e1e2d7' },
-  contentImage: { width: 228, height: 190, backgroundColor: '#e9e9dd' },
-  imagenTestimonio: { width: 228, height: 230, backgroundColor: '#f0eee6', resizeMode: 'contain' },
-  imageViewer: { flex: 1, backgroundColor: '#101713', alignItems: 'center', justifyContent: 'center' },
-  imageViewerBack: { position: 'absolute', top: 48, left: 18, zIndex: 2, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.12)' },
-  imageViewerBackText: { color: '#fff', fontSize: 13 },
-  imageViewerArrow: { position: 'absolute', top: '50%', zIndex: 2, width: 46, height: 56, marginTop: -28, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
+  contentCard: { width: 230, marginRight: 12, paddingBottom: 10, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeSuave },
+  contentImage: { width: 228, height: 190, backgroundColor: colores.superficieNeutra },
+  imagenTestimonio: { width: 228, height: 230, backgroundColor: colores.superficieTestimonio, resizeMode: 'contain' },
+  imageViewer: { flex: 1, backgroundColor: colores.fondoVisor, alignItems: 'center', justifyContent: 'center' },
+  imageViewerBack: { position: 'absolute', top: 48, left: 18, zIndex: 2, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: colores.bordeControlVisor, backgroundColor: colores.fondoControlVisor },
+  imageViewerBackText: { color: colores.textoSobreFondoOscuro, fontSize: 13 },
+  imageViewerArrow: { position: 'absolute', top: '50%', zIndex: 2, width: 46, height: 56, marginTop: -28, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondoFlechaVisor },
   imageViewerPrevious: { left: 8 },
   imageViewerNext: { right: 8 },
-  imageViewerArrowText: { color: '#fff', fontSize: 40, lineHeight: 44 },
+  imageViewerArrowText: { color: colores.textoSobreFondoOscuro, fontSize: 40, lineHeight: 44 },
   imageViewerImageStage: { width: '100%', height: '78%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   imageViewerImage: { width: '100%', height: '100%' },
   imageViewerDetails: { position: 'absolute', left: 62, right: 62, bottom: 24, alignItems: 'center', gap: 6 },
-  imageViewerCaption: { color: '#fff', fontSize: 11, textAlign: 'center' },
-  imageViewerCounter: { color: '#c9d1c5', fontSize: 10 },
-  contentCaption: { color: '#45554a', fontSize: 11, marginHorizontal: 10, marginTop: 9 },
-  contentSource: { color: '#83897e', fontSize: 9, marginHorizontal: 10, marginTop: 5 },
+  imageViewerCaption: { color: colores.textoSobreFondoOscuro, fontSize: 11, textAlign: 'center' },
+  imageViewerCounter: { color: colores.textoVisor, fontSize: 10 },
+  contentCaption: { color: colores.textoContenido, fontSize: 11, marginHorizontal: 10, marginTop: 9 },
+  contentSource: { color: colores.textoTestimonio, fontSize: 9, marginHorizontal: 10, marginTop: 5 },
   ratingPicker: { flexDirection: 'row', gap: 7 },
-  ratingStar: { color: '#d0cec3', fontSize: 29 },
-  ratingStarSelected: { color: '#ba8056' },
+  ratingStar: { color: colores.estrella, fontSize: 29 },
+  ratingStarSelected: { color: colores.estrellaSeleccionada },
   reviewInput: { minHeight: 92, textAlignVertical: 'top', paddingTop: 11 },
-  reviewSignedIn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: '#fffdf8' },
+  reviewSignedIn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: colores.superficie },
   reviewAccountText: { flex: 1, gap: 3 },
-  reviewAccountName: { color: '#506052', fontSize: 11, fontWeight: '600' },
-  reviewAccountProvider: { color: '#83897e', fontSize: 9, lineHeight: 14 },
+  reviewAccountName: { color: colores.textoCuenta, fontSize: 11, fontWeight: '600' },
+  reviewAccountProvider: { color: colores.textoTestimonio, fontSize: 9, lineHeight: 14 },
   reviewSignOut: { padding: 6 },
-  reviewSignOutText: { color: '#6d786e', fontSize: 9, textDecorationLine: 'underline' },
-  reviewLogin: { gap: 8, padding: 10, backgroundColor: '#fffdf8' },
-  reviewLoginText: { color: '#657166', fontSize: 10, lineHeight: 15 },
+  reviewSignOutText: { color: colores.textoCuentaSecundario, fontSize: 9, textDecorationLine: 'underline' },
+  reviewLogin: { gap: 8, padding: 10, backgroundColor: colores.superficie },
+  reviewLoginText: { color: colores.textoOpinion, fontSize: 10, lineHeight: 15 },
   reviewLoginButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reviewLoginUnavailable: { color: '#83897e', fontSize: 9, lineHeight: 14 },
+  reviewLoginUnavailable: { color: colores.textoTestimonio, fontSize: 9, lineHeight: 14 },
   reviewTerms: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 16 },
-  reviewTermsCheck: { width: 18, height: 18, borderWidth: 1, borderColor: '#9da99c', color: '#496552', textAlign: 'center', fontSize: 13 },
-  reviewTermsText: { flex: 1, color: '#657166', fontSize: 9, lineHeight: 15 },
-  legalLink: { color: '#496552', textDecorationLine: 'underline' },
+  reviewTermsCheck: { width: 18, height: 18, borderWidth: 1, borderColor: colores.bordeTerminos, color: colores.primario, textAlign: 'center', fontSize: 13 },
+  reviewTermsText: { flex: 1, color: colores.textoOpinion, fontSize: 9, lineHeight: 15 },
+  legalLink: { color: colores.primario, textDecorationLine: 'underline' },
   reviewList: { gap: 10, marginTop: 17 },
-  reviewCard: { padding: 14, backgroundColor: '#fffdf8', borderWidth: 1, borderColor: '#e5e3d8' },
-  reviewStars: { color: '#ba8056', fontSize: 12, letterSpacing: 2 },
-  reviewText: { color: '#4c594f', fontSize: 12, lineHeight: 18, marginTop: 8 },
+  reviewCard: { padding: 14, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeOpiniones },
+  reviewStars: { color: colores.estrellaSeleccionada, fontSize: 12, letterSpacing: 2 },
+  reviewText: { color: colores.textoComentario, fontSize: 12, lineHeight: 18, marginTop: 8 },
   reviewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
-  reviewName: { color: '#506052', fontSize: 10 },
-  address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: '#e9e9dd' },
-  addressText: { color: '#68736a', fontSize: 12, lineHeight: 20, marginTop: 8 },
-  adminPanel: { flex: 1, backgroundColor: '#f6f3eb' },
-  adminPanelHeader: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: '#e3e1d7' },
-  adminPanelTitle: { color: '#23332d', fontSize: 17, fontFamily: 'serif' },
-  adminPanelClose: { paddingVertical: 8, paddingHorizontal: 10 },
-  adminPanelCloseText: { color: '#496552', fontSize: 11, fontWeight: '600' },
-  adminWebView: { flex: 1 },
-  footer: { color: '#83877d', fontSize: 9, textAlign: 'center', marginTop: 27 },
-  privacyNote: { color: '#8a8e84', fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
+  reviewName: { color: colores.textoCuenta, fontSize: 10 },
+  address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: colores.superficieNeutra },
+  addressText: { color: colores.textoDireccion, fontSize: 12, lineHeight: 20, marginTop: 8 },
+  footer: { color: colores.textoPie, fontSize: 9, textAlign: 'center', marginTop: 27 },
+  privacyNote: { color: colores.textoPlaceholder, fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
   legalLinks: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 8 },
 })

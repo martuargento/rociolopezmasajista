@@ -192,9 +192,8 @@ de hasta 4 MB. Las fotos se optimizan y se guardan en el bucket público
 2. En las variables de entorno de Netlify, definí `VITE_API_URL` con la URL
    base del backend de Vercel, sin agregar `/api`, además de
    `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (la clave pública/anon).
-3. En Vercel, actualizá `CORS_ORIGINS` con el dominio exacto asignado a la web
-   (por ejemplo `https://<sitio>.netlify.app`); admite una lista separada por
-   comas, no patrones comodín.
+3. En Vercel, configurá `CORS_ORIGINS` para permitir `https://masajesrocio.com`;
+   admite una lista separada por comas, no patrones comodín.
 
 La app Android usa esa misma API: antes de compilar el lanzamiento, configurá
 `EXPO_PUBLIC_API_URL` en `mobile/.env` con la URL base de Vercel. Para el acceso
@@ -207,8 +206,8 @@ como opción de inicio de sesión hasta que la app pueda completar los requisito
 de Meta. Habilitá Google en **Authentication → Sign In / Providers** e ingresá
 allí sus credenciales OAuth; no las guardes en el repositorio ni en la app. En
 **Authentication → URL Configuration**, permití
-`rocio-masajes://auth/callback`, la URL local `http://localhost:5173/**` y el
-dominio de Netlify (por ejemplo `https://<sitio>.netlify.app/**`). En la consola
+`rocio-masajes://auth/callback`, la URL local `http://localhost:5173/**` y
+`https://masajesrocio.com/**`. En la consola
 de Google, configurá como URI de redirección OAuth de Supabase:
 `https://<PROJECT_REF>.supabase.co/auth/v1/callback`. La app conserva la sesión
 en el dispositivo; al volver, muestra la cuenta activa y permite cerrar sesión.
@@ -220,10 +219,9 @@ controla sus avisos de seguridad por email y la app no puede desactivarlos ni
 modificar su texto; la autenticación de Supabase requiere los permisos de perfil
 y email, pero el email no se guarda en las opiniones ni se muestra públicamente.
 
-Cuando compres el dominio en Cloudflare, agregalo primero como dominio
-personalizado en Netlify y seguí las instrucciones de DNS de Netlify en
-Cloudflare. Después sumá el dominio y su variante `www` a `CORS_ORIGINS` en
-Vercel.
+El dominio `masajesrocio.com` está conectado a Netlify y `www.masajesrocio.com`
+redirige al dominio principal. Mantené `https://masajesrocio.com` en
+`CORS_ORIGINS` de Vercel y en las URLs permitidas de Supabase Auth.
 
 ## Privacidad y publicación
 
@@ -263,10 +261,9 @@ y el orden de servicios en producción, ejecutá `npm run db:migrate:deploy` des
    desde `backend`, ejecutá `npm run db:migrate:deploy` con las variables de
    producción. No ejecutes una migración de producción sin confirmar la base
    destino y contar con una copia de seguridad.
-3. En Play Console, usá
-   `https://rociolopezmasajista.netlify.app/privacidad` como política de
-   privacidad y `https://rociolopezmasajista.netlify.app/eliminar-cuenta` como
-   recurso web para solicitar eliminación.
+3. En Play Console, usá `https://masajesrocio.com/privacidad` como política de
+   privacidad y `https://masajesrocio.com/eliminar-cuenta` como recurso web para
+   solicitar eliminación.
 4. Completá la sección **Seguridad de los datos** según los datos realmente
    procesados: autenticación e identificador de cuenta, nombre/foto social,
    opiniones, actividad agregada y transferencia voluntaria de datos a WhatsApp.

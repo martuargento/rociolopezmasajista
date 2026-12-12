@@ -1,20 +1,20 @@
 {
   "expo": {
-    "name": "Rocío López Masajes",
+    "name": "Masajes",
     "slug": "rocio-lopez-masajes",
     "version": "1.0.0",
     "scheme": "rocio-masajes",
-    "icon": "./assets/app-icon.png",
+    "icon": "./assets/launcher-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.rociolopez.masajes",
-      "versionCode": 14,
+      "versionCode": 16,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/launcher-adaptive-icon.png",
         "backgroundColor": "#efe6d6"
       }
     },
