@@ -1,5 +1,5 @@
-export const opcionesHorarios = Array.from({ length: 29 }, (_, index) => {
-  const minutos = 7 * 60 + index * 30
+export const opcionesHorarios = Array.from({ length: 27 }, (_, index) => {
+  const minutos = 8 * 60 + index * 30
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 })
 

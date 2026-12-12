@@ -1,203 +1,15 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, FlatList, Image, Linking, Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { Image, Linking, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
-import { GestureHandlerRootView, PinchGestureHandler, State } from 'react-native-gesture-handler'
-import { supabase } from '../api/auth'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
-import AvatarOpinion from '../components/AvatarOpinion'
 import IconoGoogle from '../components/IconoGoogle'
+import SeccionOpiniones from '../components/SeccionOpiniones'
+import SeccionReservaTurno from '../components/SeccionReservaTurno'
+import SeccionesContenido from '../components/SeccionesContenido'
 import { useAuth } from '../context/AuthContext'
-import { colores } from '../theme/colores'
-import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/autenticacion'
-import {
-  numeroWhatsApp,
-  urlSitioPublico,
-  versionTerminosOpiniones,
-} from '../utils/configuracion'
-import { etiquetasCategoria, obtenerPresentacionServicio, opcionesHorarios } from '../utils/servicios'
-
-const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' })
-const formatoHorario = new Intl.DateTimeFormat('es-AR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-const formatoPrecio = new Intl.NumberFormat('es-AR', {
-  style: 'currency',
-  currency: 'ARS',
-  maximumFractionDigits: 0,
-})
-
-const SeccionReservaTurno = memo(function SeccionReservaTurno({ servicios, errorServicios }) {
-  const [servicioSeleccionadoId, setServicioSeleccionadoId] = useState(null)
-  const [nombre, setNombre] = useState('')
-  const [fecha, setFecha] = useState(null)
-  const [horario, setHorario] = useState(null)
-  const [mensaje, setMensaje] = useState('')
-  const [selectorHorarioVisible, setSelectorHorarioVisible] = useState(false)
-  const servicioSeleccionado = servicios.find((servicio) => servicio.id === servicioSeleccionadoId)
-    || servicios[0]
-    || null
-  const horarioSeleccionado = horario
-    ? `${String(horario.getHours()).padStart(2, '0')}:${String(horario.getMinutes()).padStart(2, '0')}`
-    : null
-
-  function elegirFecha() {
-    DateTimePickerAndroid.open({
-      value: fecha || new Date(),
-      mode: 'date',
-      minimumDate: new Date(),
-      onChange(evento, valor) {
-        if (evento.type === 'set' && valor) setFecha(valor)
-      },
-    })
-  }
-
-  function seleccionarHorario(valor) {
-    const [horas, minutos] = valor.split(':').map(Number)
-    const horarioElegido = new Date(fecha || new Date())
-    horarioElegido.setHours(horas, minutos, 0, 0)
-    setHorario(horarioElegido)
-    setSelectorHorarioVisible(false)
-  }
-
-  async function solicitarTurno() {
-    if (!servicioSeleccionado || !fecha || !horario) {
-      setMensaje('Elegí un servicio, un día y un horario.')
-      return
-    }
-
-    const lineasMensaje = [
-      'Hola Rocío, quisiera consultar por un turno:',
-      `• Servicio: ${obtenerPresentacionServicio(servicioSeleccionado).nombre} (${servicioSeleccionado.durationMinutes} min)`,
-      servicioSeleccionado.priceArs > 0
-        ? `• Precio publicado: ${formatoPrecio.format(servicioSeleccionado.priceArs)}`
-        : '• Precio: a confirmar',
-      `• Día: ${formatoFecha.format(fecha)}`,
-      `• Horario preferido: ${formatoHorario.format(horario)}`,
-      nombre.trim() ? `• Mi nombre: ${nombre.trim()}` : '',
-      '',
-      'Entiendo que el turno queda sujeto a confirmación.',
-    ].filter(Boolean)
-    const enlace = `https://wa.me/${numeroWhatsApp}?text=${encodeURIComponent(lineasMensaje.join('\n'))}`
-    try {
-      setMensaje('')
-      await Linking.openURL(enlace)
-      void registrarEvento('booking_click')
-    } catch (errorSolicitud) {
-      setMensaje('No se pudo abrir WhatsApp. Revisá que esté disponible en el dispositivo.')
-    }
-  }
-
-  return (
-    <>
-      <View style={styles.section}>
-        <Text style={styles.sectionKicker}>ELEGÍ TU PAUSA</Text>
-        <Text style={styles.sectionTitle}>Un masaje, <Text style={styles.italic}>a tu manera.</Text></Text>
-        {!!errorServicios && <Text accessibilityRole="alert" style={styles.error}>{errorServicios}</Text>}
-        {servicios.map((servicio) => {
-          const activo = (servicioSeleccionado?.id ?? servicios[0]?.id) === servicio.id
-          const presentacionServicio = obtenerPresentacionServicio(servicio)
-          return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ selected: activo }}
-              key={servicio.id}
-              onPress={() => setServicioSeleccionadoId(servicio.id)}
-              style={[styles.service, activo && styles.serviceActive]}
-            >
-              <View style={styles.serviceHeader}>
-                <Text style={styles.serviceName}>{presentacionServicio.nombre}</Text>
-                <Text style={styles.serviceDuration}>{servicio.durationMinutes} min</Text>
-              </View>
-              <Text style={styles.serviceDetail}>{presentacionServicio.descripcion}</Text>
-              <Text style={styles.price}>{servicio.priceArs > 0
-                ? formatoPrecio.format(servicio.priceArs)
-                : 'Precio a consultar'}</Text>
-            </Pressable>
-          )
-        })}
-        {!errorServicios && servicios.length === 0 && <Text style={styles.priceNote}>Cargando servicios…</Text>}
-        <Text style={styles.priceNote}>El valor se confirma por WhatsApp si todavía no fue publicado.</Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionKicker}>PEDÍ TU TURNO</Text>
-        <Text style={styles.sectionTitle}>¿Cuándo te gustaría venir?</Text>
-        <Text style={styles.fieldLabel}>Día que preferís</Text>
-        <Pressable accessibilityLabel="Elegir día" accessibilityRole="button" onPress={elegirFecha} style={styles.picker}>
-          <Text style={fecha ? styles.pickerValue : styles.pickerPlaceholder}>
-            {fecha ? formatoFecha.format(fecha) : 'Elegí una fecha'}
-          </Text>
-          <Text style={styles.pickerIcon}>▦</Text>
-        </Pressable>
-        <Text style={styles.fieldLabel}>Horario preferido</Text>
-        <Pressable accessibilityLabel="Elegir horario" accessibilityRole="button" onPress={() => setSelectorHorarioVisible(true)} style={styles.picker}>
-          <Text style={horario ? styles.pickerValue : styles.pickerPlaceholder}>
-            {horario ? formatoHorario.format(horario) : 'Elegí un horario'}
-          </Text>
-          <Text style={styles.pickerIcon}>◷</Text>
-        </Pressable>
-        <Text style={styles.fieldLabel}>Tu nombre (opcional)</Text>
-        <TextInput
-          accessibilityLabel="Tu nombre, opcional"
-          autoComplete="name"
-          onChangeText={setNombre}
-          placeholder="¿Cómo te llamás?"
-          placeholderTextColor={colores.textoPlaceholder}
-          style={styles.input}
-          value={nombre}
-        />
-        {!!mensaje && <Text accessibilityRole="alert" style={styles.error}>{mensaje}</Text>}
-        <Pressable accessibilityRole="button" disabled={!servicioSeleccionado} onPress={solicitarTurno} style={[styles.button, !servicioSeleccionado && styles.buttonDisabled]}>
-          <Text style={styles.buttonText}>{servicioSeleccionado ? 'Pedir turno por WhatsApp ↗' : 'Cargando servicios…'}</Text>
-        </Pressable>
-        <Text style={styles.note}>Enviar la consulta no confirma una reserva.</Text>
-      </View>
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setSelectorHorarioVisible(false)}
-        transparent
-        visible={selectorHorarioVisible}
-      >
-        <View style={styles.timePickerBackdrop}>
-          <View style={styles.timePickerCard}>
-            <Text style={styles.timePickerTitle}>Elegí un horario</Text>
-            <Text style={styles.timePickerNote}>Disponible de 07:00 a 21:00, cada 30 minutos.</Text>
-            <FlatList
-              columnWrapperStyle={styles.timePickerRow}
-              data={opcionesHorarios}
-              keyExtractor={(elemento) => elemento}
-              numColumns={3}
-              style={styles.timePickerList}
-              renderItem={({ item: elemento }) => {
-                const activo = horarioSeleccionado === elemento
-                return (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: activo }}
-                    onPress={() => seleccionarHorario(elemento)}
-                    style={[styles.timeOption, activo && styles.timeOptionActive]}
-                  >
-                    <Text style={[styles.timeOptionText, activo && styles.timeOptionTextActive]}>{elemento}</Text>
-                  </Pressable>
-                )
-              }}
-            />
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setSelectorHorarioVisible(false)}
-              style={styles.timePickerCancel}
-            >
-              <Text style={styles.timePickerCancelText}>Cancelar</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
-    </>
-  )
-})
+import { estilosInicio } from '../theme/estilosInicio'
+import { urlSitioPublico } from '../utils/configuracion'
 
 export default function InicioScreen({ navigation }) {
   const [servicios, setServicios] = useState([])
@@ -205,15 +17,8 @@ export default function InicioScreen({ navigation }) {
   const [imagenDestacada, setImagenDestacada] = useState(null)
   const [galeria, setGaleria] = useState([])
   const [testimonios, setTestimonios] = useState([])
-  const [visorImagenes, setVisorImagenes] = useState(null)
-  const [opiniones, setOpiniones] = useState([])
   const [errorContenido, setErrorContenido] = useState('')
-  const [nombreOpinion, setNombreOpinion] = useState('')
-  const [comentarioOpinion, setComentarioOpinion] = useState('')
-  const [calificacionOpinion, setCalificacionOpinion] = useState(5)
-  const [terminosAceptados, setTerminosAceptados] = useState(false)
-  const [mensajeOpinion, setMensajeOpinion] = useState('')
-  const [enviandoOpinion, setEnviandoOpinion] = useState(false)
+  const [visorActivo, setVisorActivo] = useState(false)
   const {
     usuario: usuarioAutenticado,
     mensaje: mensajeAutenticacion,
@@ -225,12 +30,7 @@ export default function InicioScreen({ navigation }) {
     iniciarSesion: iniciarSesionProveedor,
     cerrarSesion,
   } = useAuth()
-  const inicioDeslizamientoImagen = useRef(null)
-  const gestoImagen = useRef({ pellizcando: false })
-  const nivelZoom = useRef(1)
-  const zoomBase = useRef(new Animated.Value(1)).current
-  const zoomPellizco = useRef(new Animated.Value(1)).current
-  const escalaImagen = useMemo(() => Animated.multiply(zoomBase, zoomPellizco), [zoomBase, zoomPellizco])
+  const mostrarAccesoInvitado = !usuarioAutenticado && !accesoInvitado
 
   useEffect(() => {
     let activo = true
@@ -255,43 +55,9 @@ export default function InicioScreen({ navigation }) {
     return () => { activo = false }
   }, [])
 
-  useEffect(() => {
-    let activo = true
-    async function cargarOpiniones() {
-      try {
-        let tokenSesion
-        if (usuarioAutenticado && supabase) {
-          const { data: datos, error: errorSolicitud } = await supabase.auth.getSession()
-          if (errorSolicitud) throw errorSolicitud
-          tokenSesion = datos.session?.access_token
-        }
-        const elementos = await solicitarApi('/api/opiniones', { token: tokenSesion })
-        if (activo) setOpiniones(elementos)
-      } catch (errorSolicitud) {
-        if (activo) setErrorContenido(errorSolicitud.message)
-      }
-    }
-    void cargarOpiniones()
-    return () => { activo = false }
-  }, [usuarioAutenticado])
-
-  useEffect(() => {
-    nivelZoom.current = 1
-    zoomBase.setValue(1)
-    zoomPellizco.setValue(1)
-    gestoImagen.current.pellizcando = false
-    inicioDeslizamientoImagen.current = null
-  }, [zoomBase, zoomPellizco, visorImagenes?.indice])
-
-  function moverVisorImagenes(direccion) {
-    setVisorImagenes((actual) => {
-      if (!actual || actual.elementos.length < 2) return actual
-      return {
-        ...actual,
-        indice: (actual.indice + direccion + actual.elementos.length) % actual.elementos.length,
-      }
-    })
-  }
+  const manejarErrorContenido = useCallback((mensaje) => {
+    setErrorContenido(mensaje)
+  }, [])
 
   async function abrirPaginaLegal(ruta) {
     try {
@@ -301,572 +67,139 @@ export default function InicioScreen({ navigation }) {
     }
   }
 
-  function manejarCambioEstadoPellizco(evento) {
-    const { oldState: estadoAnterior, scale: escala, state: estado } = evento.nativeEvent
-    if (estado === State.ACTIVE) {
-      gestoImagen.current.pellizcando = true
-      inicioDeslizamientoImagen.current = null
-    }
-    if (estadoAnterior === State.ACTIVE) {
-      nivelZoom.current = Math.min(4, Math.max(1, nivelZoom.current * escala))
-      zoomBase.setValue(nivelZoom.current)
-      zoomPellizco.setValue(1)
-      gestoImagen.current.pellizcando = false
-    }
-  }
-
-  function iniciarToqueImagen(evento) {
-    if (evento.nativeEvent.touches?.length > 1 || gestoImagen.current.pellizcando || nivelZoom.current > 1) {
-      gestoImagen.current.pellizcando = true
-      inicioDeslizamientoImagen.current = null
-      return
-    }
-    inicioDeslizamientoImagen.current = {
-      x: evento.nativeEvent.pageX,
-      y: evento.nativeEvent.pageY,
-    }
-  }
-
-  function finalizarToqueImagen(evento) {
-    const toques = evento.nativeEvent.touches || []
-    if (gestoImagen.current.pellizcando || nivelZoom.current > 1) {
-      if (toques.length === 0 && nivelZoom.current <= 1) gestoImagen.current.pellizcando = false
-      inicioDeslizamientoImagen.current = null
-      return
-    }
-
-    const inicio = inicioDeslizamientoImagen.current
-    inicioDeslizamientoImagen.current = null
-    if (!inicio || visorImagenes?.elementos.length < 2) return
-
-    const desplazamientoX = evento.nativeEvent.pageX - inicio.x
-    const desplazamientoY = evento.nativeEvent.pageY - inicio.y
-    if (Math.abs(desplazamientoX) < 50 || Math.abs(desplazamientoX) <= Math.abs(desplazamientoY)) return
-    moverVisorImagenes(desplazamientoX < 0 ? 1 : -1)
-  }
-
-  async function publicarOpinion() {
-    const comentarioLimpio = comentarioOpinion.trim()
-    const nombreOpinionLimpio = nombreOpinion.trim().replace(/\s+/g, ' ')
-    if (!usuarioAutenticado && nombreOpinionLimpio.split(' ').filter(Boolean).length < 2) {
-      setMensajeOpinion('Ingresá tu nombre y apellido para publicar como invitado.')
-      return
-    }
-    if (!terminosAceptados) {
-      setMensajeOpinion('Aceptá los términos de opiniones antes de publicar.')
-      return
-    }
-    if (comentarioLimpio.length > 0 && comentarioLimpio.length < 4) {
-      setMensajeOpinion('Si escribís un comentario, debe tener al menos 4 caracteres.')
-      return
-    }
-    setMensajeOpinion('')
-    setEnviandoOpinion(true)
-    try {
-      let tokenAcceso
-      if (usuarioAutenticado) {
-        const { data: datos, error: errorSolicitud } = await supabase.auth.getSession()
-        if (errorSolicitud) throw errorSolicitud
-        tokenAcceso = datos.session?.access_token
-        if (!tokenAcceso) throw new Error('Tu sesión venció. Volvé a iniciar sesión para publicar con tu perfil.')
-      }
-      const opinion = await solicitarApi('/api/opiniones', {
-        method: 'POST',
-        token: tokenAcceso,
-        body: {
-          displayName: usuarioAutenticado ? undefined : nombreOpinionLimpio,
-          comment: comentarioLimpio,
-          rating: calificacionOpinion,
-          termsVersion: versionTerminosOpiniones,
-        },
-      })
-      setOpiniones((actual) => [opinion, ...actual])
-      setNombreOpinion('')
-      setComentarioOpinion('')
-      setCalificacionOpinion(5)
-      setTerminosAceptados(false)
-      setMensajeOpinion(opinion.notificationSent === false
-        ? 'Tu opinión se publicó, pero no se pudo enviar el aviso por email al equipo.'
-        : '¡Gracias por compartir tu experiencia!')
-      void registrarEvento('review_submitted')
-    } catch (errorSolicitud) {
-      setMensajeOpinion(errorSolicitud.message)
-    } finally {
-      setEnviandoOpinion(false)
-    }
-  }
-
-  const imagenActiva = visorImagenes?.elementos[visorImagenes.indice] || null
-  const nombreUsuarioAutenticado = usuarioAutenticado ? obtenerNombreUsuario(usuarioAutenticado) : ''
-  const urlAvatarUsuario = usuarioAutenticado?.user_metadata?.avatar_url || usuarioAutenticado?.user_metadata?.picture || ''
-  const mostrarAccesoInvitado = !usuarioAutenticado && !accesoInvitado
   return (
-    <GestureHandlerRootView style={styles.gestureRoot}>
-    <SafeAreaView style={styles.safe}>
-      <StatusBar style={visorImagenes ? 'light' : 'dark'} />
-      <ScrollView contentContainerStyle={mostrarAccesoInvitado ? styles.authGateScroll : styles.content}>
-        {mostrarAccesoInvitado ? (
-          <View style={styles.authGate}>
-            <View style={styles.authGateBrand}>
-              <View accessibilityLabel="Rocío López" style={styles.logo}>
-                <Image resizeMode="contain" source={require('../../assets/rocio-emblem.png')} style={styles.logoImage} />
-              </View>
-              <View>
-                <Text style={styles.brand}>Rocío López</Text>
-                <Text style={styles.brandCaption}>MASAJES & BIENESTAR</Text>
-              </View>
-            </View>
-            <Text style={styles.authGateTitle}>Un espacio para volver a vos.</Text>
-            <Text style={styles.authGateDescription}>
-              Iniciá sesión para compartir tu experiencia o continuá sin registrarte.
-            </Text>
-            {!autenticacionLista ? (
-              <Text style={styles.authFootnote}>Preparando tu espacio…</Text>
-            ) : (
-              <>
-                <View style={styles.authButtons}>
-                  <Pressable
-                    accessibilityLabel="Continuar con Google"
-                    accessibilityRole="button"
-                    disabled={cargandoAutenticacion}
-                    onPress={() => iniciarSesionProveedor('google')}
-                    style={[styles.authButton, cargandoAutenticacion && styles.buttonDisabled]}
-                  >
-                    <IconoGoogle />
-                    <Text style={styles.authButtonText}>{cargandoAutenticacion ? 'Conectando…' : 'Continuar con Google'}</Text>
-                  </Pressable>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setAccesoInvitado(true)
-                    setMensajeAutenticacion('')
-                  }}
-                  style={styles.authGuestButton}
-                >
-                  <Text style={styles.authGuestButtonText}>Continuar sin iniciar sesión</Text>
-                </Pressable>
-              </>
-            )}
-            {!!mensajeAutenticacion && <Text accessibilityRole="alert" style={styles.error}>{mensajeAutenticacion}</Text>}
-          </View>
-        ) : (
-          <>
-            <View style={styles.header}>
-              <View style={styles.brandLockup}>
-                <View accessibilityLabel="Rocío López" style={styles.logo}>
-                  <Image resizeMode="contain" source={require('../../assets/rocio-emblem.png')} style={styles.logoImage} />
+    <GestureHandlerRootView style={estilosInicio.gestureRoot}>
+      <SafeAreaView style={estilosInicio.safe}>
+        <StatusBar style={visorActivo ? 'light' : 'dark'} />
+        <ScrollView contentContainerStyle={mostrarAccesoInvitado ? estilosInicio.authGateScroll : estilosInicio.content}>
+          {mostrarAccesoInvitado ? (
+            <View style={estilosInicio.authGate}>
+              <View style={estilosInicio.authGateBrand}>
+                <View accessibilityLabel="Rocío López" style={estilosInicio.logo}>
+                  <Image resizeMode="contain" source={require('../../assets/rocio-emblem.png')} style={estilosInicio.logoImage} />
                 </View>
                 <View>
-                  <Text style={styles.brand}>Rocío López</Text>
-                  <Text style={styles.brandCaption}>MASAJES & BIENESTAR</Text>
+                  <Text style={estilosInicio.brand}>Rocío López</Text>
+                  <Text style={estilosInicio.brandCaption}>MASAJES & BIENESTAR</Text>
                 </View>
               </View>
-              <Pressable
-                accessibilityLabel="Abrir administración"
-                accessibilityRole="button"
-                onPress={() => navigation.navigate('Administracion')}
-                style={styles.adminEntry}
-              >
-                <Text style={styles.adminEntryText}>Admin</Text>
-              </Pressable>
-            </View>
-
-        <View style={styles.hero}>
-          <Text style={styles.kicker}>GRAND BOURG · BUENOS AIRES</Text>
-          <Text style={styles.title}>Un espacio para{'\n'}<Text style={styles.italic}>volver a vos.</Text></Text>
-          <Text style={styles.description}>
-            Aflojá las tensiones, bajá el ritmo y regalate un momento de cuidado.
-          </Text>
-          {imagenDestacada ? (
-            <Image
-              accessibilityLabel={imagenDestacada.caption || 'Foto principal de Rocío López Masajes'}
-              resizeMode="cover"
-              source={{ uri: urlImagenApi(imagenDestacada.imageUrl) }}
-              style={[styles.heroArt, styles.heroArtPhoto]}
-            />
-          ) : (
-            <View style={styles.heroArt}>
-              <View style={styles.sun} />
-              <View style={styles.stoneBack} />
-              <View style={styles.stoneFront} />
-              <Text style={styles.artLabel}>RESPIRÁ · SOLTÁ · DESCANSÁ</Text>
-            </View>
-          )}
-        </View>
-
-        <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
-
-        <View style={styles.section}>
-          <Text style={styles.sectionKicker}>EL ESPACIO Y SU HISTORIA</Text>
-          <Text style={styles.sectionTitle}>Un poquito <Text style={styles.italic}>de este lugar.</Text></Text>
-          {!!errorContenido && <Text accessibilityRole="alert" style={styles.error}>{errorContenido}</Text>}
-          {galeria.length > 0 ? (
-            <FlatList
-              data={galeria}
-              horizontal
-              initialNumToRender={3}
-              keyExtractor={(elemento) => String(elemento.id)}
-              maxToRenderPerBatch={3}
-              nestedScrollEnabled
-              removeClippedSubviews
-              showsHorizontalScrollIndicator={false}
-              style={styles.contentStrip}
-              windowSize={3}
-              renderItem={({ item: elemento, index: indice }) => (
-                <View key={elemento.id} style={styles.contentCard}>
-                  <Pressable
-                    accessibilityHint="Abre la foto en pantalla completa"
-                    accessibilityLabel={`Ampliar foto ${indice + 1}`}
-                    accessibilityRole="button"
-                    onPress={() => setVisorImagenes({ elementos: galeria, indice })}
-                  >
-                    <Image accessibilityLabel={elemento.caption || 'Foto de la galería'} source={{ uri: urlImagenApi(elemento.imageUrl) }} style={styles.contentImage} />
-                  </Pressable>
-                  {!!elemento.caption && <Text style={styles.contentCaption}>{elemento.caption}</Text>}
-                  <Text style={styles.contentSource}>{etiquetasCategoria[elemento.category] || etiquetasCategoria.general}</Text>
-                </View>
-              )}
-            />
-          ) : !errorContenido && <Text style={styles.priceNote}>Las fotos del gabinete, las sesiones y la formación aparecerán acá.</Text>}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionKicker}>PALABRAS QUE ACOMPAÑAN</Text>
-          <Text style={styles.sectionTitle}>Experiencias de quienes <Text style={styles.italic}>ya pasaron.</Text></Text>
-          {testimonios.length > 0 ? (
-            <FlatList
-              data={testimonios}
-              horizontal
-              initialNumToRender={3}
-              keyExtractor={(elemento) => String(elemento.id)}
-              maxToRenderPerBatch={3}
-              nestedScrollEnabled
-              removeClippedSubviews
-              showsHorizontalScrollIndicator={false}
-              style={styles.contentStrip}
-              windowSize={3}
-              renderItem={({ item: elemento, index: indice }) => (
-                <View key={elemento.id} style={styles.contentCard}>
-                  <Pressable
-                    accessibilityHint="Abre la imagen en pantalla completa"
-                    accessibilityLabel={`Ampliar testimonio ${indice + 1}`}
-                    accessibilityRole="button"
-                    onPress={() => setVisorImagenes({ elementos: testimonios, indice })}
-                  >
-                    <Image accessibilityLabel={elemento.caption || 'Captura de un mensaje de experiencia'} source={{ uri: urlImagenApi(elemento.imageUrl) }} style={styles.imagenTestimonio} />
-                  </Pressable>
-                  {!!elemento.caption && <Text style={styles.contentCaption}>{elemento.caption}</Text>}
-                  {!!elemento.source && <Text style={styles.contentSource}>Mensaje compartido por {elemento.source}</Text>}
-                </View>
-              )}
-            />
-          ) : !errorContenido && <Text style={styles.priceNote}>Los mensajes antiguos se mostrarán acá, separados de las opiniones con estrellas.</Text>}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionKicker}>OPINIONES CON ESTRELLAS</Text>
-          <Text style={styles.sectionTitle}>Contanos cómo <Text style={styles.italic}>te sentiste.</Text></Text>
-          <Text style={styles.fieldLabel}>Tu calificación</Text>
-          <View style={styles.ratingPicker}>
-            {[1, 2, 3, 4, 5].map((valor) => (
-              <Pressable
-                accessibilityLabel={`${valor} ${valor === 1 ? 'estrella' : 'estrellas'}`}
-                accessibilityRole="button"
-                accessibilityState={{ selected: calificacionOpinion === valor }}
-                key={valor}
-                onPress={() => setCalificacionOpinion(valor)}
-              >
-                <Text style={[styles.ratingStar, valor <= calificacionOpinion && styles.ratingStarSelected]}>★</Text>
-              </Pressable>
-            ))}
-          </View>
-          {usuarioAutenticado ? (
-            <View style={styles.reviewSignedIn}>
-              <AvatarOpinion urlAvatar={urlAvatarUsuario} nombreVisible={nombreUsuarioAutenticado} />
-              <View style={styles.reviewAccountText}>
-                <Text style={styles.reviewAccountName}>{nombreUsuarioAutenticado}</Text>
-                <Text style={styles.reviewAccountProvider}>Se publicará con tu cuenta de {obtenerNombreProveedor(usuarioAutenticado)}.</Text>
-              </View>
-              <Pressable accessibilityRole="button" onPress={cerrarSesion} style={styles.reviewSignOut}>
-                <Text style={styles.reviewSignOutText}>Salir</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <View style={styles.reviewLogin}>
-                <Text style={styles.reviewLoginText}>Iniciá sesión para mostrar tu nombre y foto, o seguí como invitado.</Text>
-                {supabase ? (
-                  <View style={styles.reviewLoginButtons}>
-                    <Pressable accessibilityLabel="Continuar con Google" accessibilityRole="button" disabled={cargandoAutenticacion} onPress={() => iniciarSesionProveedor('google')} style={[styles.authButton, styles.reviewProviderButton]}>
+              <Text style={estilosInicio.authGateTitle}>Un espacio para volver a vos.</Text>
+              <Text style={estilosInicio.authGateDescription}>
+                Iniciá sesión para compartir tu experiencia o continuá sin registrarte.
+              </Text>
+              {!autenticacionLista ? (
+                <Text style={estilosInicio.authFootnote}>Preparando tu espacio…</Text>
+              ) : (
+                <>
+                  <View style={estilosInicio.authButtons}>
+                    <Pressable
+                      accessibilityLabel="Continuar con Google"
+                      accessibilityRole="button"
+                      disabled={cargandoAutenticacion}
+                      onPress={() => iniciarSesionProveedor('google')}
+                      style={[estilosInicio.authButton, cargandoAutenticacion && estilosInicio.buttonDisabled]}
+                    >
                       <IconoGoogle />
-                      <Text style={styles.authButtonText}>Continuar con Google</Text>
+                      <Text style={estilosInicio.authButtonText}>{cargandoAutenticacion ? 'Conectando…' : 'Continuar con Google'}</Text>
                     </Pressable>
                   </View>
-                ) : (
-                  <Text style={styles.reviewLoginUnavailable}>El inicio social no está configurado; podés publicar como invitado.</Text>
-                )}
-              </View>
-              <Text style={styles.fieldLabel}>Nombre y apellido</Text>
-              <TextInput
-                autoComplete="name"
-                autoCapitalize="words"
-                maxLength={80}
-                onChangeText={setNombreOpinion}
-                placeholder="Ej.: María Pérez"
-                placeholderTextColor={colores.textoPlaceholder}
-                style={styles.input}
-                value={nombreOpinion}
-              />
-            </>
-          )}
-          <Text style={styles.fieldLabel}>Tu comentario (opcional)</Text>
-          <TextInput maxLength={1200} multiline onChangeText={setComentarioOpinion} placeholder="Contanos tu experiencia" placeholderTextColor={colores.textoPlaceholder} style={[styles.input, styles.reviewInput]} value={comentarioOpinion} />
-          {!!mensajeOpinion && <Text accessibilityRole="alert" style={styles.error}>{mensajeOpinion}</Text>}
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: terminosAceptados }}
-            onPress={() => setTerminosAceptados((aceptados) => !aceptados)}
-            style={styles.reviewTerms}
-          >
-            <Text style={styles.reviewTermsCheck}>{terminosAceptados ? '✓' : ''}</Text>
-            <Text style={styles.reviewTermsText}>
-              Acepto los <Text onPress={() => { void abrirPaginaLegal('/terminos') }} style={styles.legalLink}>términos de opiniones</Text>. Mi opinión será pública y el equipo recibirá un aviso por email con su contenido. <Text onPress={() => { void abrirPaginaLegal('/privacidad') }} style={styles.legalLink}>Privacidad</Text>.
-            </Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" disabled={enviandoOpinion || !terminosAceptados} onPress={publicarOpinion} style={[styles.button, (enviandoOpinion || !terminosAceptados) && styles.buttonDisabled]}>
-            <Text style={styles.buttonText}>{enviandoOpinion ? 'Enviando…' : 'Publicar opinión'}</Text>
-          </Pressable>
-          <View style={styles.reviewList}>
-            {opiniones.map((opinion) => (
-              <View key={opinion.id} style={styles.reviewCard}>
-                <Text style={styles.reviewStars}>{'★'.repeat(opinion.rating)}{'☆'.repeat(5 - opinion.rating)}</Text>
-                {!!opinion.comment && <Text style={styles.reviewText}>{opinion.comment}</Text>}
-                <View style={styles.reviewAuthor}>
-                  <AvatarOpinion urlAvatar={opinion.avatarUrl} nombreVisible={opinion.displayName || 'Anónimo'} />
-                  <View style={styles.reviewAccountText}>
-                    <Text style={styles.reviewName}>{opinion.displayName || 'Anónimo'}</Text>
-                    {opinion.authenticatedAccount && <Text style={styles.reviewAccountProvider}>Cuenta de {opinion.authProvider === 'google' ? 'Google' : opinion.authProvider === 'facebook' ? 'Facebook' : 'usuario verificado'}</Text>}
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setAccesoInvitado(true)
+                      setMensajeAutenticacion('')
+                    }}
+                    style={estilosInicio.authGuestButton}
+                  >
+                    <Text style={estilosInicio.authGuestButtonText}>Continuar sin iniciar sesión</Text>
+                  </Pressable>
+                </>
+              )}
+              {!!mensajeAutenticacion && <Text accessibilityRole="alert" style={estilosInicio.error}>{mensajeAutenticacion}</Text>}
+            </View>
+          ) : (
+            <>
+              <View style={estilosInicio.header}>
+                <View style={estilosInicio.brandLockup}>
+                  <View accessibilityLabel="Rocío López" style={estilosInicio.logo}>
+                    <Image resizeMode="contain" source={require('../../assets/rocio-emblem.png')} style={estilosInicio.logoImage} />
+                  </View>
+                  <View>
+                    <Text style={estilosInicio.brand}>Rocío López</Text>
+                    <Text style={estilosInicio.brandCaption}>MASAJES & BIENESTAR</Text>
                   </View>
                 </View>
+                <Pressable
+                  accessibilityLabel="Abrir administración"
+                  accessibilityRole="button"
+                  onPress={() => navigation.navigate('Administracion')}
+                  style={estilosInicio.adminEntry}
+                >
+                  <Text style={estilosInicio.adminEntryText}>Admin</Text>
+                </Pressable>
               </View>
-            ))}
-            {opiniones.length === 0 && !errorContenido && <Text style={styles.priceNote}>Todavía no hay opiniones publicadas.</Text>}
-          </View>
-        </View>
 
-        <View style={styles.address}>
-          <Text style={styles.sectionKicker}>EL ESPACIO</Text>
-          <Text style={styles.sectionTitle}>Un lugar cálido.{'\n'}<Text style={styles.italic}>Tu momento.</Text></Text>
-          <Text style={styles.addressText}>Felipe Lavallol 375{'\n'}Grand Bourg · Malvinas Argentinas</Text>
-        </View>
-        <Text style={styles.footer}>© Rocío López · Masajes & Bienestar</Text>
-        <Text style={styles.privacyNote}>Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</Text>
-        <View style={styles.legalLinks}>
-          <Text onPress={() => { void abrirPaginaLegal('/privacidad') }} style={styles.legalLink}>Privacidad</Text>
-          <Text onPress={() => { void abrirPaginaLegal('/terminos') }} style={styles.legalLink}>Términos</Text>
-          <Text onPress={() => { void abrirPaginaLegal('/eliminar-cuenta') }} style={styles.legalLink}>Eliminar cuenta</Text>
-        </View>
-        {!!mensajeAutenticacion && <Text accessibilityRole="alert" style={styles.error}>{mensajeAutenticacion}</Text>}
-        <Pressable
-          accessibilityRole="button"
-          disabled={cargandoAutenticacion}
-          onPress={usuarioAutenticado ? cerrarSesion : () => setAccesoInvitado(false)}
-          style={styles.accountAction}
-        >
-          <Text style={styles.accountActionText}>{usuarioAutenticado ? 'Cerrar sesión' : 'Iniciar sesión'}</Text>
-        </Pressable>
-          </>
-        )}
-      </ScrollView>
-      <Modal
-        animationType="fade"
-        onRequestClose={() => setVisorImagenes(null)}
-        statusBarTranslucent
-        visible={Boolean(imagenActiva)}
-      >
-        <GestureHandlerRootView style={styles.gestureRoot}>
-        <View accessibilityViewIsModal style={styles.imageViewer}>
-          <Pressable
-            accessibilityLabel="Volver a la página"
-            accessibilityRole="button"
-            onPress={() => setVisorImagenes(null)}
-            style={styles.imageViewerBack}
-          >
-            <Text style={styles.imageViewerBackText}>← Volver</Text>
-          </Pressable>
-          {visorImagenes?.elementos.length > 1 && (
-            <>
-              <Pressable
-                accessibilityLabel="Imagen anterior"
-                accessibilityRole="button"
-                onPress={() => moverVisorImagenes(-1)}
-                style={[styles.imageViewerArrow, styles.imageViewerPrevious]}
-              >
-                <Text style={styles.imageViewerArrowText}>‹</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="Imagen siguiente"
-                accessibilityRole="button"
-                onPress={() => moverVisorImagenes(1)}
-                style={[styles.imageViewerArrow, styles.imageViewerNext]}
-              >
-                <Text style={styles.imageViewerArrowText}>›</Text>
-              </Pressable>
-            </>
-          )}
-          {imagenActiva && (
-            <>
-              <PinchGestureHandler
-                onGestureEvent={Animated.event(
-                  [{ nativeEvent: { scale: zoomPellizco } }],
-                  { useNativeDriver: true },
-                )}
-                onHandlerStateChange={manejarCambioEstadoPellizco}
-              >
-                <Animated.View style={styles.imageViewerImageStage}>
-                  <Animated.Image
-                    accessibilityLabel={imagenActiva.caption || 'Imagen ampliada'}
-                    accessibilityHint="Pellizca para ampliar y desliza horizontalmente para cambiar de foto"
-                    onTouchStart={iniciarToqueImagen}
-                    onTouchEnd={finalizarToqueImagen}
-                    resizeMode="contain"
-                    source={{ uri: urlImagenApi(imagenActiva.imageUrl) }}
-                    style={[styles.imageViewerImage, { transform: [{ scale: escalaImagen }] }]}
+              <View style={estilosInicio.hero}>
+                <Text style={estilosInicio.kicker}>GRAND BOURG · BUENOS AIRES</Text>
+                <Text style={estilosInicio.title}>Un espacio para{'\n'}<Text style={estilosInicio.italic}>volver a vos.</Text></Text>
+                <Text style={estilosInicio.description}>
+                  Aflojá las tensiones, bajá el ritmo y regalate un momento de cuidado.
+                </Text>
+                {imagenDestacada ? (
+                  <Image
+                    accessibilityLabel={imagenDestacada.caption || 'Foto principal de Rocío López Masajes'}
+                    resizeMode="cover"
+                    source={{ uri: urlImagenApi(imagenDestacada.imageUrl) }}
+                    style={[estilosInicio.heroArt, estilosInicio.heroArtPhoto]}
                   />
-                </Animated.View>
-              </PinchGestureHandler>
-              <View style={styles.imageViewerDetails}>
-                {!!imagenActiva.caption && <Text style={styles.imageViewerCaption}>{imagenActiva.caption}</Text>}
-                {!!imagenActiva.source && <Text style={styles.imageViewerCaption}>Mensaje compartido por {imagenActiva.source}</Text>}
-                <Text style={styles.imageViewerCounter}>{visorImagenes.indice + 1} / {visorImagenes.elementos.length}</Text>
+                ) : (
+                  <View style={estilosInicio.heroArt}>
+                    <View style={estilosInicio.sun} />
+                    <View style={estilosInicio.stoneBack} />
+                    <View style={estilosInicio.stoneFront} />
+                    <Text style={estilosInicio.artLabel}>RESPIRÁ · SOLTÁ · DESCANSÁ</Text>
+                  </View>
+                )}
               </View>
+
+              <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
+              <SeccionesContenido
+                errorContenido={errorContenido}
+                galeria={galeria}
+                onVisorVisibleChange={setVisorActivo}
+                testimonios={testimonios}
+              />
+              <SeccionOpiniones
+                errorContenido={errorContenido}
+                onAbrirPaginaLegal={abrirPaginaLegal}
+                onErrorContenido={manejarErrorContenido}
+              />
+
+              <View style={estilosInicio.address}>
+                <Text style={estilosInicio.sectionKicker}>EL ESPACIO</Text>
+                <Text style={estilosInicio.sectionTitle}>Un lugar cálido.{'\n'}<Text style={estilosInicio.italic}>Tu momento.</Text></Text>
+                <Text style={estilosInicio.addressText}>Felipe Lavallol 375{'\n'}Grand Bourg · Malvinas Argentinas</Text>
+              </View>
+              <Text style={estilosInicio.footer}>© Rocío López · Masajes & Bienestar</Text>
+              <Text style={estilosInicio.privacyNote}>Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</Text>
+              <View style={estilosInicio.legalLinks}>
+                <Text onPress={() => { void abrirPaginaLegal('/privacidad') }} style={estilosInicio.legalLink}>Privacidad</Text>
+                <Text onPress={() => { void abrirPaginaLegal('/terminos') }} style={estilosInicio.legalLink}>Términos</Text>
+                <Text onPress={() => { void abrirPaginaLegal('/eliminar-cuenta') }} style={estilosInicio.legalLink}>Eliminar cuenta</Text>
+              </View>
+              {!!mensajeAutenticacion && <Text accessibilityRole="alert" style={estilosInicio.error}>{mensajeAutenticacion}</Text>}
+              <Pressable
+                accessibilityRole="button"
+                disabled={cargandoAutenticacion}
+                onPress={usuarioAutenticado ? cerrarSesion : () => setAccesoInvitado(false)}
+                style={estilosInicio.accountAction}
+              >
+                <Text style={estilosInicio.accountActionText}>{usuarioAutenticado ? 'Cerrar sesión' : 'Iniciar sesión'}</Text>
+              </Pressable>
             </>
           )}
-        </View>
-        </GestureHandlerRootView>
-      </Modal>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
     </GestureHandlerRootView>
   )
 }
-
-const styles = StyleSheet.create({
-  gestureRoot: { flex: 1 },
-  safe: { flex: 1, backgroundColor: colores.fondo },
-  content: { paddingBottom: 30 },
-  authGateScroll: { flexGrow: 1, justifyContent: 'center', paddingVertical: 24 },
-  authGate: { marginHorizontal: 22, padding: 24, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeSuave },
-  authGateBrand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11, marginBottom: 21 },
-  logo: { width: 40, height: 38, alignItems: 'center', justifyContent: 'center' },
-  logoImage: { width: 40, height: 34 },
-  authGateTitle: { color: colores.texto, fontSize: 29, lineHeight: 34, fontFamily: 'serif', textAlign: 'center' },
-  authGateDescription: { color: colores.textoSecundario, fontSize: 12, lineHeight: 19, textAlign: 'center', marginTop: 10 },
-  authGuestButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 14, backgroundColor: colores.primario },
-  authGuestButtonText: { color: colores.textoSobreFondoOscuro, fontSize: 11, fontWeight: '600' },
-  header: { minHeight: 76, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, borderBottomWidth: 1, borderBottomColor: colores.bordeEncabezado },
-  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  brand: { color: colores.texto, fontSize: 16, fontFamily: 'serif' },
-  brandCaption: { color: colores.textoTerciario, fontSize: 8, letterSpacing: 1.6, marginTop: 3 },
-  adminEntry: { paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: colores.bordeAdministracion },
-  adminEntryText: { color: colores.primario, fontSize: 10, fontWeight: '600' },
-  authButtons: { gap: 8, marginTop: 12 },
-  authButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara },
-  authButtonText: { color: colores.textoBoton, fontSize: 11, fontWeight: '600', flexShrink: 1 },
-  reviewProviderButton: { flex: 1, paddingHorizontal: 7 },
-  authFootnote: { color: colores.textoTenue, fontSize: 10, lineHeight: 15, marginTop: 14, textAlign: 'center' },
-  accountAction: { alignSelf: 'center', padding: 10, marginTop: 7 },
-  accountActionText: { color: colores.textoTerciario, fontSize: 10, textDecorationLine: 'underline' },
-  hero: { paddingHorizontal: 24, paddingTop: 45 },
-  kicker: { color: colores.primario, fontSize: 9, letterSpacing: 1.6, fontWeight: '600' },
-  title: { color: colores.texto, fontSize: 48, lineHeight: 50, fontFamily: 'serif', marginTop: 22 },
-  italic: { color: colores.primario, fontStyle: 'italic' },
-  description: { color: colores.textoSecundario, fontSize: 13, lineHeight: 21, marginTop: 15, maxWidth: 350 },
-  heroArt: { height: 260, marginTop: 26, backgroundColor: colores.fondoHero, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 18 },
-  heroArtPhoto: { paddingBottom: 0, borderTopLeftRadius: 130, borderTopRightRadius: 130 },
-  sun: { width: 118, height: 118, borderRadius: 59, backgroundColor: colores.solHero, position: 'absolute', top: 35 },
-  stoneBack: { width: 165, height: 54, borderRadius: 80, backgroundColor: colores.piedraHeroTrasera, position: 'absolute', bottom: 76, transform: [{ rotate: '-5deg' }] },
-  stoneFront: { width: 220, height: 68, borderRadius: 100, backgroundColor: colores.piedraHeroDelantera, position: 'absolute', bottom: 28, transform: [{ rotate: '4deg' }] },
-  artLabel: { color: colores.textoAcento, fontSize: 8, letterSpacing: 2 },
-  section: { paddingHorizontal: 24, paddingTop: 47 },
-  sectionKicker: { color: colores.primario, fontSize: 9, fontWeight: '600', letterSpacing: 1.6 },
-  sectionTitle: { color: colores.texto, fontSize: 31, lineHeight: 37, fontFamily: 'serif', marginTop: 13, marginBottom: 18 },
-  service: { padding: 17, borderWidth: 1, borderColor: colores.bordeServicio, marginBottom: 11, backgroundColor: colores.superficieSeccion },
-  serviceActive: { borderColor: colores.primario, backgroundColor: colores.superficieActiva },
-  serviceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  serviceName: { color: colores.texto, fontSize: 18, fontFamily: 'serif' },
-  serviceDuration: { color: colores.primario, fontSize: 11, fontWeight: '700' },
-  serviceDetail: { color: colores.textoDetalle, fontSize: 11, marginTop: 7 },
-  price: { color: colores.textoTerciario, fontSize: 10, marginTop: 13 },
-  priceNote: { color: colores.textoTenue, fontSize: 9, lineHeight: 15 },
-  fieldLabel: { color: colores.textoFormulario, fontSize: 10, fontWeight: '600', marginBottom: 6, marginTop: 10 },
-  input: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara, color: colores.texto, fontSize: 12 },
-  picker: { minHeight: 44, paddingHorizontal: 11, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  pickerValue: { color: colores.texto, fontSize: 12 },
-  pickerPlaceholder: { color: colores.textoPlaceholder, fontSize: 12 },
-  pickerIcon: { color: colores.primario, fontSize: 16 },
-  timePickerBackdrop: { flex: 1, justifyContent: 'center', padding: 22, backgroundColor: colores.fondoSelectorHorario },
-  timePickerCard: { maxHeight: '85%', padding: 19, backgroundColor: colores.fondo },
-  timePickerTitle: { color: colores.texto, fontSize: 22, fontFamily: 'serif' },
-  timePickerNote: { color: colores.textoTerciario, fontSize: 10, marginTop: 6 },
-  timePickerList: { maxHeight: 330, marginTop: 15 },
-  timePickerRow: { justifyContent: 'space-between' },
-  timeOption: { width: '31%', minHeight: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 8, borderWidth: 1, borderColor: colores.borde, backgroundColor: colores.superficieClara },
-  timeOptionActive: { borderColor: colores.primario, backgroundColor: colores.primario },
-  timeOptionText: { color: colores.texto, fontSize: 12 },
-  timeOptionTextActive: { color: colores.textoSobreFondoOscuro },
-  timePickerCancel: { minHeight: 42, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  timePickerCancelText: { color: colores.primario, fontSize: 12, fontWeight: '600' },
-  button: { minHeight: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.primario, marginTop: 15 },
-  buttonDisabled: { opacity: 0.6 },
-  buttonText: { color: colores.textoSobreFondoOscuro, fontSize: 11, fontWeight: '600' },
-  note: { color: colores.textoSutil, fontSize: 9, textAlign: 'center', marginTop: 10 },
-  error: { color: colores.error, fontSize: 11, marginTop: 10 },
-  contentStrip: { marginTop: 8 },
-  contentCard: { width: 230, marginRight: 12, paddingBottom: 10, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeSuave },
-  contentImage: { width: 228, height: 190, backgroundColor: colores.superficieNeutra },
-  imagenTestimonio: { width: 228, height: 230, backgroundColor: colores.superficieTestimonio, resizeMode: 'contain' },
-  imageViewer: { flex: 1, backgroundColor: colores.fondoVisor, alignItems: 'center', justifyContent: 'center' },
-  imageViewerBack: { position: 'absolute', top: 48, left: 18, zIndex: 2, paddingHorizontal: 14, paddingVertical: 10, borderWidth: 1, borderColor: colores.bordeControlVisor, backgroundColor: colores.fondoControlVisor },
-  imageViewerBackText: { color: colores.textoSobreFondoOscuro, fontSize: 13 },
-  imageViewerArrow: { position: 'absolute', top: '50%', zIndex: 2, width: 46, height: 56, marginTop: -28, alignItems: 'center', justifyContent: 'center', backgroundColor: colores.fondoFlechaVisor },
-  imageViewerPrevious: { left: 8 },
-  imageViewerNext: { right: 8 },
-  imageViewerArrowText: { color: colores.textoSobreFondoOscuro, fontSize: 40, lineHeight: 44 },
-  imageViewerImageStage: { width: '100%', height: '78%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  imageViewerImage: { width: '100%', height: '100%' },
-  imageViewerDetails: { position: 'absolute', left: 62, right: 62, bottom: 24, alignItems: 'center', gap: 6 },
-  imageViewerCaption: { color: colores.textoSobreFondoOscuro, fontSize: 11, textAlign: 'center' },
-  imageViewerCounter: { color: colores.textoVisor, fontSize: 10 },
-  contentCaption: { color: colores.textoContenido, fontSize: 11, marginHorizontal: 10, marginTop: 9 },
-  contentSource: { color: colores.textoTestimonio, fontSize: 9, marginHorizontal: 10, marginTop: 5 },
-  ratingPicker: { flexDirection: 'row', gap: 7 },
-  ratingStar: { color: colores.estrella, fontSize: 29 },
-  ratingStarSelected: { color: colores.estrellaSeleccionada },
-  reviewInput: { minHeight: 92, textAlignVertical: 'top', paddingTop: 11 },
-  reviewSignedIn: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, backgroundColor: colores.superficie },
-  reviewAccountText: { flex: 1, gap: 3 },
-  reviewAccountName: { color: colores.textoCuenta, fontSize: 11, fontWeight: '600' },
-  reviewAccountProvider: { color: colores.textoTestimonio, fontSize: 9, lineHeight: 14 },
-  reviewSignOut: { padding: 6 },
-  reviewSignOutText: { color: colores.textoCuentaSecundario, fontSize: 9, textDecorationLine: 'underline' },
-  reviewLogin: { gap: 8, padding: 10, backgroundColor: colores.superficie },
-  reviewLoginText: { color: colores.textoOpinion, fontSize: 10, lineHeight: 15 },
-  reviewLoginButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reviewLoginUnavailable: { color: colores.textoTestimonio, fontSize: 9, lineHeight: 14 },
-  reviewTerms: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, marginTop: 16 },
-  reviewTermsCheck: { width: 18, height: 18, borderWidth: 1, borderColor: colores.bordeTerminos, color: colores.primario, textAlign: 'center', fontSize: 13 },
-  reviewTermsText: { flex: 1, color: colores.textoOpinion, fontSize: 9, lineHeight: 15 },
-  legalLink: { color: colores.primario, textDecorationLine: 'underline' },
-  reviewList: { gap: 10, marginTop: 17 },
-  reviewCard: { padding: 14, backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.bordeOpiniones },
-  reviewStars: { color: colores.estrellaSeleccionada, fontSize: 12, letterSpacing: 2 },
-  reviewText: { color: colores.textoComentario, fontSize: 12, lineHeight: 18, marginTop: 8 },
-  reviewAuthor: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 8 },
-  reviewName: { color: colores.textoCuenta, fontSize: 10 },
-  address: { marginHorizontal: 24, marginTop: 46, padding: 21, backgroundColor: colores.superficieNeutra },
-  addressText: { color: colores.textoDireccion, fontSize: 12, lineHeight: 20, marginTop: 8 },
-  footer: { color: colores.textoPie, fontSize: 9, textAlign: 'center', marginTop: 27 },
-  privacyNote: { color: colores.textoPlaceholder, fontSize: 8, lineHeight: 13, textAlign: 'center', marginHorizontal: 35, marginTop: 8 },
-  legalLinks: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14, marginTop: 8 },
-})
