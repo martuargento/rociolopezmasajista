@@ -10,12 +10,9 @@ import { estilosInicio } from '../theme/estilosInicio'
 import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/autenticacion'
 import { versionTerminosOpiniones } from '../utils/configuracion'
 
-export default function SeccionOpiniones({
-  errorContenido,
-  onAbrirPaginaLegal,
-  onErrorContenido,
-}) {
+export default function SeccionOpiniones({ onAbrirPaginaLegal }) {
   const [opiniones, setOpiniones] = useState([])
+  const [errorOpiniones, setErrorOpiniones] = useState('')
   const [nombreOpinion, setNombreOpinion] = useState('')
   const [comentarioOpinion, setComentarioOpinion] = useState('')
   const [calificacionOpinion, setCalificacionOpinion] = useState(5)
@@ -42,12 +39,12 @@ export default function SeccionOpiniones({
         const elementos = await solicitarApi('/api/opiniones', { token: tokenSesion })
         if (activo) setOpiniones(elementos)
       } catch (errorSolicitud) {
-        if (activo) onErrorContenido(errorSolicitud.message)
+        if (activo) setErrorOpiniones(errorSolicitud.message)
       }
     }
     void cargarOpiniones()
     return () => { activo = false }
-  }, [onErrorContenido, usuarioAutenticado])
+  }, [usuarioAutenticado])
 
   async function publicarOpinion() {
     const comentarioLimpio = comentarioOpinion.trim()
@@ -107,6 +104,7 @@ export default function SeccionOpiniones({
     <View style={estilosInicio.section}>
       <Text style={estilosInicio.sectionKicker}>OPINIONES CON ESTRELLAS</Text>
       <Text style={estilosInicio.sectionTitle}>Contanos cómo <Text style={estilosInicio.italic}>te sentiste.</Text></Text>
+      {!!errorOpiniones && <Text accessibilityRole="alert" style={estilosInicio.error}>{errorOpiniones}</Text>}
       <Text style={estilosInicio.fieldLabel}>Tu calificación</Text>
       <View style={estilosInicio.ratingPicker}>
         {[1, 2, 3, 4, 5].map((valor) => (
@@ -191,7 +189,7 @@ export default function SeccionOpiniones({
             </View>
           </View>
         ))}
-        {opiniones.length === 0 && !errorContenido && <Text style={estilosInicio.priceNote}>Todavía no hay opiniones publicadas.</Text>}
+        {opiniones.length === 0 && !errorOpiniones && <Text style={estilosInicio.priceNote}>Todavía no hay opiniones publicadas.</Text>}
       </View>
     </View>
   )

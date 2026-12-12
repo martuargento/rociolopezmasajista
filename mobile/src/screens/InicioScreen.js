@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Image, Linking, Pressable, SafeAreaView, ScrollView, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import IconoGoogle from '../components/IconoGoogle'
 import SeccionOpiniones from '../components/SeccionOpiniones'
+import SeccionGaleria from '../components/SeccionGaleria'
 import SeccionReservaTurno from '../components/SeccionReservaTurno'
-import SeccionesContenido from '../components/SeccionesContenido'
+import SeccionTestimonios from '../components/SeccionTestimonios'
+import VisorContenido from '../components/VisorContenido'
 import { useAuth } from '../context/AuthContext'
 import { estilosInicio } from '../theme/estilosInicio'
 import { urlSitioPublico } from '../utils/configuracion'
@@ -15,10 +17,8 @@ export default function InicioScreen({ navigation }) {
   const [servicios, setServicios] = useState([])
   const [errorServicios, setErrorServicios] = useState('')
   const [imagenDestacada, setImagenDestacada] = useState(null)
-  const [galeria, setGaleria] = useState([])
-  const [testimonios, setTestimonios] = useState([])
-  const [errorContenido, setErrorContenido] = useState('')
-  const [visorActivo, setVisorActivo] = useState(false)
+  const [errorImagenDestacada, setErrorImagenDestacada] = useState('')
+  const [visorContenido, setVisorContenido] = useState(null)
   const {
     usuario: usuarioAutenticado,
     mensaje: mensajeAutenticacion,
@@ -44,20 +44,18 @@ export default function InicioScreen({ navigation }) {
       .then((elementos) => {
         if (activo) setImagenDestacada(elementos.find((elemento) => elemento.category === 'featured-hero') || null)
       })
-      .catch((errorSolicitud) => { if (activo) setErrorContenido(errorSolicitud.message) })
-    solicitarApi('/api/contenido?type=galeria')
-      .then((elementos) => { if (activo) setGaleria(elementos) })
-      .catch((errorSolicitud) => { if (activo) setErrorContenido(errorSolicitud.message) })
-    solicitarApi('/api/contenido?type=testimonio')
-      .then((elementos) => { if (activo) setTestimonios(elementos) })
-      .catch((errorSolicitud) => { if (activo) setErrorContenido(errorSolicitud.message) })
+      .catch((errorSolicitud) => { if (activo) setErrorImagenDestacada(errorSolicitud.message) })
     void registrarEvento('page_view')
     return () => { activo = false }
   }, [])
 
-  const manejarErrorContenido = useCallback((mensaje) => {
-    setErrorContenido(mensaje)
-  }, [])
+  function abrirVisorContenido(elementos, indice) {
+    setVisorContenido({ elementos, indice })
+  }
+
+  function cerrarVisorContenido() {
+    setVisorContenido(null)
+  }
 
   async function abrirPaginaLegal(ruta) {
     try {
@@ -70,7 +68,7 @@ export default function InicioScreen({ navigation }) {
   return (
     <GestureHandlerRootView style={estilosInicio.gestureRoot}>
       <SafeAreaView style={estilosInicio.safe}>
-        <StatusBar style={visorActivo ? 'light' : 'dark'} />
+        <StatusBar style={visorContenido ? 'light' : 'dark'} />
         <ScrollView contentContainerStyle={mostrarAccesoInvitado ? estilosInicio.authGateScroll : estilosInicio.content}>
           {mostrarAccesoInvitado ? (
             <View style={estilosInicio.authGate}>
@@ -160,19 +158,14 @@ export default function InicioScreen({ navigation }) {
                     <Text style={estilosInicio.artLabel}>RESPIRÁ · SOLTÁ · DESCANSÁ</Text>
                   </View>
                 )}
+                {!!errorImagenDestacada && <Text accessibilityRole="alert" style={estilosInicio.error}>{errorImagenDestacada}</Text>}
               </View>
 
               <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
-              <SeccionesContenido
-                errorContenido={errorContenido}
-                galeria={galeria}
-                onVisorVisibleChange={setVisorActivo}
-                testimonios={testimonios}
-              />
+              <SeccionGaleria onAbrirVisor={abrirVisorContenido} />
+              <SeccionTestimonios onAbrirVisor={abrirVisorContenido} />
               <SeccionOpiniones
-                errorContenido={errorContenido}
                 onAbrirPaginaLegal={abrirPaginaLegal}
-                onErrorContenido={manejarErrorContenido}
               />
 
               <View style={estilosInicio.address}>
@@ -199,6 +192,13 @@ export default function InicioScreen({ navigation }) {
             </>
           )}
         </ScrollView>
+        {visorContenido && (
+          <VisorContenido
+            elementos={visorContenido.elementos}
+            indiceInicial={visorContenido.indice}
+            onCerrar={cerrarVisorContenido}
+          />
+        )}
       </SafeAreaView>
     </GestureHandlerRootView>
   )
