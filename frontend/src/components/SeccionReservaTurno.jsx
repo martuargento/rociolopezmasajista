@@ -3,7 +3,7 @@ import { horariosTurno, obtenerPresentacionServicio } from '../utils/servicios'
 import { crearEnlaceWhatsApp } from '../utils/whatsapp'
 import { registrarEvento } from '../api/client'
 
-export default function DialogoTurno({ servicioSeleccionado, servicios, alSeleccionarServicio, alCerrar }) {
+export default function SeccionReservaTurno({ servicioSeleccionado, servicios, alSeleccionarServicio, alCerrar }) {
   const [nombre, setNombre] = useState('')
   const [fecha, setFecha] = useState('')
   const [horario, setHorario] = useState('')

@@ -12,7 +12,7 @@ const etiquetasCategorias = {
   'featured-space': 'Destacada: gabinete',
 }
 
-export default function GaleriaContenido({ tipo }) {
+export default function SeccionesContenido({ tipo }) {
   const [elementos, setElementos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')

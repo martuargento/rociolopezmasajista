@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
-import DialogoTurno from '../components/DialogoTurno'
-import GaleriaContenido from '../components/GaleriaContenido'
-import Opiniones from '../components/Opiniones'
+import SeccionReservaTurno from '../components/SeccionReservaTurno'
+import SeccionesContenido from '../components/SeccionesContenido'
+import SeccionOpiniones from '../components/SeccionOpiniones'
 import { obtenerPresentacionServicio } from '../utils/servicios'
 import { crearEnlaceWhatsApp } from '../utils/whatsapp'
 
@@ -232,7 +232,7 @@ function Inicio() {
             <h2>Un poquito <em>de este lugar.</em></h2>
             <p>El gabinete, las sesiones y la formación profesional, en imágenes.</p>
           </div>
-          <GaleriaContenido tipo="galeria" />
+          <SeccionesContenido tipo="galeria" />
         </section>
 
         <section className="legacy-section" id="testimonios">
@@ -243,11 +243,11 @@ function Inicio() {
             <p>
               Mensajes antiguos de WhatsApp y Facebook, presentados como testimonios y separados de las nuevas opiniones con estrellas.
             </p>
-            <GaleriaContenido tipo="testimonio" />
+            <SeccionesContenido tipo="testimonio" />
           </div>
         </section>
 
-        <Opiniones />
+        <SeccionOpiniones />
 
         <section className="closing-cta" id="turnos">
           <div className="closing-orb orb-one" />
@@ -295,7 +295,7 @@ function Inicio() {
         <span className="footer-disclosure">Métricas propias: eventos agregados por 90 días. Consultá la política de privacidad.</span>
       </footer>
 
-      <DialogoTurno
+      <SeccionReservaTurno
         alCerrar={() => setServicioSeleccionado(null)}
         alSeleccionarServicio={setServicioSeleccionado}
         servicioSeleccionado={servicioSeleccionado}

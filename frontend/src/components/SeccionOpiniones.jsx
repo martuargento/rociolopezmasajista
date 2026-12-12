@@ -52,7 +52,7 @@ function etiquetaProveedor(provider) {
   return 'cuenta verificada'
 }
 
-export default function Opiniones() {
+export default function SeccionOpiniones() {
   const [opiniones, setOpiniones] = useState([])
   const [sesion, setSesion] = useState(null)
   const [autenticacionLista, setAutenticacionLista] = useState(!supabase)
