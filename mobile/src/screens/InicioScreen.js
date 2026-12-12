@@ -6,7 +6,7 @@ import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import IconoGoogle from '../components/IconoGoogle'
 import SeccionOpiniones from '../components/SeccionOpiniones'
 import SeccionReservaTurno from '../components/SeccionReservaTurno'
-import SeccionesContenido from '../components/SeccionesContenido'
+import SeccionesGaleriaYTestimonios from '../components/SeccionesGaleriaYTestimonios'
 import { useAuth } from '../context/AuthContext'
 import { estilosInicio } from '../theme/estilosInicio'
 import { urlSitioPublico } from '../utils/configuracion'
@@ -151,7 +151,7 @@ export default function InicioScreen({ navigation }) {
               </View>
 
               <SeccionReservaTurno errorServicios={errorServicios} servicios={servicios} />
-              <SeccionesContenido />
+              <SeccionesGaleriaYTestimonios />
               <SeccionOpiniones
                 onAbrirPaginaLegal={abrirPaginaLegal}
               />

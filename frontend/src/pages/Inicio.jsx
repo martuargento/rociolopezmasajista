@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { registrarEvento, solicitarApi, urlImagenApi } from '../api/client'
 import SeccionReservaTurno from '../components/SeccionReservaTurno'
 import SeccionOpiniones from '../components/SeccionOpiniones'
-import SeccionesContenido from '../components/SeccionesContenido'
+import SeccionesGaleriaYTestimonios from '../components/SeccionesGaleriaYTestimonios'
 import { obtenerPresentacionServicio } from '../utils/servicios'
 import { crearEnlaceWhatsApp } from '../utils/whatsapp'
 
@@ -227,7 +227,7 @@ function Inicio() {
           </div>
         </section>
 
-        <SeccionesContenido />
+        <SeccionesGaleriaYTestimonios />
 
         <SeccionOpiniones />
 

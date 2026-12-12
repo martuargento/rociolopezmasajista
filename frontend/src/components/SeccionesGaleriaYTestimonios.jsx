@@ -171,7 +171,7 @@ function VisorContenido({ elementos, indiceInicial, onCerrar }) {
   )
 }
 
-export default function SeccionesContenido() {
+export default function SeccionesGaleriaYTestimonios() {
   const [visor, setVisor] = useState(null)
 
   function abrirVisor(elementos, indice) {
