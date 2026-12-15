@@ -4,7 +4,13 @@ import { StatusBar } from 'expo-status-bar'
 import { GestureHandlerRootView, PinchGestureHandler, State } from 'react-native-gesture-handler'
 import { urlImagenApi, solicitarApi } from '../api/client'
 import { estilosInicio } from '../theme/estilosInicio'
-import { etiquetasCategoria } from '../utils/servicios'
+
+const etiquetasCategorias = {
+  cabinet: 'El gabinete',
+  massage: 'Una sesión',
+  certificate: 'Formación',
+  general: 'Rocío López Masajes',
+}
 
 function useContenido(tipo) {
   const [elementos, setElementos] = useState([])
@@ -54,7 +60,7 @@ function SeccionGaleria({ elementos, cargando, error, onAbrirVisor }) {
                 <Image accessibilityLabel={elemento.caption || 'Foto de la galería'} source={{ uri: urlImagenApi(elemento.imageUrl) }} style={estilosInicio.contentImage} />
               </Pressable>
               {!!elemento.caption && <Text style={estilosInicio.contentCaption}>{elemento.caption}</Text>}
-              <Text style={estilosInicio.contentSource}>{etiquetasCategoria[elemento.category] || etiquetasCategoria.general}</Text>
+              <Text style={estilosInicio.contentSource}>{etiquetasCategorias[elemento.category] || etiquetasCategorias.general}</Text>
             </View>
           )}
         />

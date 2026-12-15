@@ -7,7 +7,7 @@ import IconoGoogle from './IconoGoogle'
 import { useAuth } from '../context/AuthContext'
 import { colores } from '../theme/colores'
 import { estilosInicio } from '../theme/estilosInicio'
-import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/autenticacion'
+import { obtenerNombreProveedor, obtenerNombreUsuario } from '../utils/perfilUsuario'
 import { versionTerminosOpiniones } from '../utils/configuracion'
 
 export default function SeccionOpiniones({ onAbrirPaginaLegal }) {

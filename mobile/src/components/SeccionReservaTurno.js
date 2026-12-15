@@ -5,7 +5,7 @@ import { registrarEvento } from '../api/client'
 import { colores } from '../theme/colores'
 import { estilosInicio } from '../theme/estilosInicio'
 import { numeroWhatsApp } from '../utils/configuracion'
-import { obtenerPresentacionServicio, opcionesHorarios } from '../utils/servicios'
+import { horariosTurno, obtenerPresentacionServicio } from '../utils/servicios'
 
 const formatoFecha = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long' })
 const formatoHorario = new Intl.DateTimeFormat('es-AR', {
@@ -169,7 +169,7 @@ const SeccionReservaTurno = memo(function SeccionReservaTurno({ servicios, error
             <Text style={estilosInicio.timePickerNote}>Disponible de 08:00 a 21:00, cada 30 minutos.</Text>
             <FlatList
               columnWrapperStyle={estilosInicio.timePickerRow}
-              data={opcionesHorarios}
+              data={horariosTurno}
               keyExtractor={(elemento) => elemento}
               numColumns={3}
               style={estilosInicio.timePickerList}

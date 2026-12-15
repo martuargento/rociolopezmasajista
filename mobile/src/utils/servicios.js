@@ -1,14 +1,7 @@
-export const opcionesHorarios = Array.from({ length: 27 }, (_, index) => {
+export const horariosTurno = Array.from({ length: 27 }, (_, index) => {
   const minutos = 8 * 60 + index * 30
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`
 })
-
-export const etiquetasCategoria = {
-  cabinet: 'El gabinete',
-  massage: 'Una sesión',
-  certificate: 'Formación',
-  general: 'Rocío López Masajes',
-}
 
 export function obtenerPresentacionServicio(servicio) {
   if (servicio.slug === 'pausa-alivio') {
